@@ -36,7 +36,7 @@ try {
     }
     return { status: response.status, body: await response.json() };
   }
-  assert.deepEqual((await call('/api/health')).body, { status: 'ok', stage: 3 });
+  assert.deepEqual((await call('/api/health')).body, { status: 'ok', stage: 4 });
   const intakeConfig = await call('/api/intake/config');
   assert.equal(intakeConfig.status, 200);
   const intakeBody = {
@@ -130,6 +130,51 @@ try {
   assert.equal(events.status, 200);
   assert.equal(events.body.items.length, 4);
   assert.ok(!JSON.stringify(events.body).includes(intakeBody.topic));
+  // Exercise the editorial contract against the built default Worker and real
+  // local D1, including races and failure recovery (not only a SQLite adapter).
+  const created = await call('/api/posts', 'POST', {
+    title: '런타임 게시글', body: '실제 로컬 D1에 저장한 글', commentsEnabled: true,
+  }, member.body.csrfToken);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const postId = created.body.item.id;
+  const postPath = `/api/posts/${postId}`;
+  const adminPostPath = `/api/admin/posts/${postId}`;
+  assert.equal((await call(postPath)).status, 404);
+  assert.equal((await call(`${adminPostPath}/approve`, 'POST', { version: 1 }, member.body.csrfToken)).status, 403);
+  const approved = await call(`${adminPostPath}/approve`, 'POST', { version: 1 }, admin.body.csrfToken);
+  assert.equal(approved.status, 200, JSON.stringify(approved.body));
+  const published = await call(`${adminPostPath}/publish`, 'POST', { version: 2 }, admin.body.csrfToken);
+  assert.equal(published.status, 200, JSON.stringify(published.body));
+  assert.equal((await call(postPath)).body.item.title, '런타임 게시글');
+  const comment = await call(`${postPath}/comments`, 'POST', { body: '런타임 댓글' }, member.body.csrfToken);
+  assert.equal(comment.status, 201, JSON.stringify(comment.body));
+  assert.equal((await call(`${postPath}/comments`)).body.items[0].isOwn, true);
+  const report = await call('/api/reports', 'POST', { targetType: 'comment', targetId: comment.body.id, reason: '런타임 신고' }, member.body.csrfToken);
+  assert.equal(report.status, 201, JSON.stringify(report.body));
+  const reportResolved = await call(`/api/admin/reports/${report.body.id}`, 'PATCH', { version: 1, status: 'resolved' }, admin.body.csrfToken);
+  assert.equal(reportResolved.status, 200);
+  const racingEdits = await Promise.all(['첫 제목', '경쟁 제목'].map(title =>
+    call(postPath, 'PATCH', { version: 3, title }, member.body.csrfToken)));
+  assert.deepEqual(racingEdits.map(result => result.status).sort(), [200, 409]);
+  assert.equal((await call(postPath)).status, 404);
+  assert.equal((await call(`/api/me/posts/${postId}/revisions`)).body.items.length, 1);
+  const rollbackVersion = (await call(adminPostPath)).body.item.version;
+  await ops.prepare("CREATE TRIGGER editorial_audit_failure BEFORE INSERT ON audit_events BEGIN SELECT RAISE(ABORT, 'runtime-editorial-rollback'); END").run();
+  assert.equal((await call(postPath, 'PATCH', { version: rollbackVersion, title: '롤백' }, member.body.csrfToken)).status, 503);
+  assert.equal((await call(adminPostPath)).body.item.version, rollbackVersion);
+  await ops.prepare('DROP TRIGGER editorial_audit_failure').run();
+  await call(`${adminPostPath}/approve`, 'POST', { version: 4 }, admin.body.csrfToken);
+  assert.equal((await call(`${adminPostPath}/publish`, 'POST', { version: 5 }, admin.body.csrfToken)).status, 200);
+  assert.equal((await call(`${postPath}/comments`)).body.items[0].body, '런타임 댓글');
+  const moderationKey = crypto.randomUUID();
+  const moderationBody = { targetType: 'post', targetId: postId, version: 6, action: 'hide', reason: '런타임 확인 중' };
+  const hidden = await call('/api/admin/moderation', 'POST', moderationBody, admin.body.csrfToken, { 'Idempotency-Key': moderationKey });
+  assert.equal(hidden.status, 200, JSON.stringify(hidden.body));
+  assert.equal((await call('/api/admin/moderation', 'POST', moderationBody, admin.body.csrfToken,
+    { 'Idempotency-Key': moderationKey })).body.replayed, true);
+  assert.equal((await call(postPath)).status, 404);
+  assert.equal((await runtime.content.prepare('SELECT count(*) AS n FROM published_comments WHERE post_id = ?').bind(postId).first()).n, 0);
+  assert.equal((await call('/api/admin/publications/retry', 'POST', { limit: 50 }, admin.body.csrfToken)).status, 200);
   assert.equal(
     (await call("/api/auth/logout", "POST", undefined, member.body.csrfToken))
       .status,
@@ -138,7 +183,7 @@ try {
   assert.equal((await call("/api/me")).status, 401);
   assert.equal((await call("/api/admin/session")).status, 401);
   console.log(
-    'PASS: built Worker + local D1: signed login, anonymous intake, Turnstile verification and reuse guard, receipt replay, admin permissions, optimistic edits, atomic audit rollback, logout',
+    'PASS: built Worker + local D1: auth, intake, stage 4 post review/publication, comments, reports, owner CSRF, concurrent edits, revisions, audit rollback, moderation replay, projection removal, retry and logout',
   );
 } finally {
   await runtime.dispose();

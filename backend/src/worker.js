@@ -3,6 +3,7 @@ import { LANGUAGES, HttpError, checkCsrf, checkOrigin, config, csrfFor, json, pu
 import { ownActivity, updateProfile } from './profile.js';
 import { intakeConfig, submitIntake } from './intake.js';
 import { intakeAssignees, intakeAudit, listIntake, readIntake, updateIntake } from './intake-admin.js';
+import { editorialRoute, handleEditorial } from './editorial-router.js';
 
 const METHODS = {
   '/api/health': ['GET'],
@@ -30,8 +31,9 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
     async fetch(request, env) {
       try {
         const path = new URL(request.url).pathname;
+        const editorial = editorialRoute(path);
         const intakeDetail = path.match(/^\/api\/admin\/(consultations|inquiries)\/([^/]+)$/);
-        const methods = METHODS[path] ?? (intakeDetail ? ['GET', 'PATCH'] : null);
+        const methods = METHODS[path] ?? (intakeDetail ? ['GET', 'PATCH'] : editorial?.methods);
         if (!methods) throw new HttpError(404, 'NOT_FOUND');
         if (!methods.includes(request.method)) throw new HttpError(405, 'METHOD_NOT_ALLOWED', { Allow: methods.join(', ') });
         const now = clock();
@@ -44,8 +46,11 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
             env.OPS_DB.prepare('SELECT token_hash, expires_at FROM intake_token_redemptions LIMIT 0').all(),
             env.OPS_DB.prepare('SELECT id, version, confirmed_time FROM consultations LIMIT 0').all(),
             env.OPS_DB.prepare('SELECT id, version FROM inquiries LIMIT 0').all(),
+            env.OPS_DB.prepare('SELECT id, version FROM reports LIMIT 0').all(),
+            env.OPS_DB.prepare('SELECT request_hash, result_version FROM moderation_actions LIMIT 0').all(),
+            env.CONTENT_DB.prepare('SELECT target_type, target_id, version FROM publication_versions LIMIT 0').all(),
           ]);
-          return json({ status: 'ok', stage: 3 });
+          return json({ status: 'ok', stage: 4 });
         }
         if (path === '/api/auth/config') {
           try {
@@ -58,6 +63,7 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
           }
         }
         checkOrigin(request, env, !['GET', 'HEAD'].includes(request.method));
+        if (editorial) return await handleEditorial(request, env, now, editorial);
         if (path === '/api/intake/config') return intakeConfig(env);
         if (path === '/api/consultations' || path === '/api/inquiries') {
           return await submitIntake(request, env, await readJson(request, 65_536), path.slice('/api/'.length), now, turnstileFetch);

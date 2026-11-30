@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLocalAuthRuntime } from "./local-auth-runtime.mjs";
+import { projectPost } from '../src/publication.js';
 
 export const DEMO_CODE = "MLI-DEMO-ADMIN-2026-LOCAL-ONLY-123456";
 const ACCOUNTS = [
@@ -35,6 +36,9 @@ const FILES = {
   "/stage3": ["stage3.html", "text/html; charset=utf-8"],
   "/stage3.css": ["stage3.css", "text/css; charset=utf-8"],
   "/stage3.js": ["stage3.js", "text/javascript; charset=utf-8"],
+  "/stage4": ["stage4.html", "text/html; charset=utf-8"],
+  "/stage4.css": ["stage4.css", "text/css; charset=utf-8"],
+  "/stage4.js": ["stage4.js", "text/javascript; charset=utf-8"],
 };
 
 async function seed(runtime) {
@@ -71,7 +75,7 @@ async function seed(runtime) {
       runtime.ops
         .prepare(
           `INSERT INTO posts (id, board_type, author_id, slug, status, published_at, created_at, updated_at)
-        VALUES (?, 'community', ?, ?, 'published', ?, ?, ?)`,
+        VALUES (?, 'community', ?, ?, 'review', ?, ?, ?)`,
         )
         .bind(postId, userId, `demo-${account.key}`, now, now, now),
       runtime.ops
@@ -103,23 +107,28 @@ async function seed(runtime) {
         .run();
     }
   }
-  const publicId = crypto.randomUUID();
-  await runtime.content.batch([
-    runtime.content
-      .prepare(
-        `INSERT INTO published_posts
-      (id, board_type, slug, author_display_name, original_language, source_version, published_at, updated_at)
-      VALUES (?, 'notice', 'demo-welcome', 'test', 'ko', 1, ?, ?)`,
-      )
-      .bind(publicId, now, now),
-    runtime.content
-      .prepare(
-        `INSERT INTO published_post_translations (post_id, locale, title, body, source_version)
-      VALUES (?, 'ko', 'test', 'test', 1)`,
-      )
-      .bind(publicId),
-  ]);
   const operator = await runtime.ops.prepare("SELECT user_id FROM auth_identities WHERE subject = 'demo-operator'").first();
+  const publicId = crypto.randomUUID();
+  await runtime.ops.batch([
+    runtime.ops.prepare(`INSERT INTO posts
+      (id, board_type, author_id, slug, status, is_pinned, comments_enabled, published_at, created_at, updated_at)
+      VALUES (?, 'notice', ?, 'demo-welcome', 'published', 1, 1, ?, ?, ?)`)
+      .bind(publicId, operator.user_id, now, now, now),
+    runtime.ops.prepare(`INSERT INTO post_translations (post_id, locale, title, summary, body, status, reviewed_by, approved_at, updated_at)
+      VALUES (?, 'ko', '함께 배우는 리더십, MLI 커뮤니티에 오신 것을 환영합니다',
+      '작은 경험과 질문을 나누며 더 나은 리더십을 만들어 갑니다.',
+      '나의 강점이 팀의 성장이 되는 곳, MLI 커뮤니티입니다.\n\n현장에서 만난 리더십의 질문과 경험을 자유롭게 나눠 주세요. 회원이 작성한 글은 운영자 검수 후 게시됩니다. 서로의 관점을 존중하며 함께 배워 갑니다.', 'approved', ?, ?, ?)`)
+      .bind(publicId, operator.user_id, now, now),
+    runtime.ops.prepare(`UPDATE posts SET status = 'published', comments_enabled = 1 WHERE author_id =
+      (SELECT user_id FROM auth_identities WHERE subject = 'demo-other')`),
+    runtime.ops.prepare(`UPDATE post_translations SET status = 'approved', reviewed_by = ?, approved_at = ?,
+      title = '팀원의 강점을 발견하는 첫 번째 질문', summary = '일대일 대화에서 시작한 작은 변화의 기록',
+      body = '팀원에게 가장 몰입했던 순간을 물었습니다.\n\n성과를 먼저 확인하던 대화에서, 즐겁게 일했던 경험을 듣는 대화로 바꾸니 서로의 강점이 조금씩 보이기 시작했습니다. 여러분은 어떤 질문으로 대화를 시작하시나요?'
+      WHERE post_id IN (SELECT id FROM posts WHERE author_id = (SELECT user_id FROM auth_identities WHERE subject = 'demo-other'))`)
+      .bind(operator.user_id, now),
+  ]);
+  const publicPosts = await runtime.ops.prepare("SELECT * FROM posts WHERE status = 'published'").all();
+  for (const post of publicPosts.results) await projectPost({ OPS_DB: runtime.ops, CONTENT_DB: runtime.content }, post);
   const samples = [
     { name: '김민지 (예시)', type: 'individual', status: 'new', topic: '처음 팀장을 맡았습니다. 팀원의 강점을 발견하고 업무를 배분하는 방법을 상담하고 싶습니다.', organization: null, age: 600 },
     { name: '박서연 (예시)', type: 'organization', status: 'reviewing', topic: '구성원 20명을 위한 강점 기반 리더십 워크숍을 준비하고 있습니다. 프로그램과 진행 방식을 논의하고 싶습니다.', organization: '함께성장 팀 (예시)', age: 3600 },
@@ -168,7 +177,7 @@ async function requestBody(request) {
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 65_536)
+    if (size > 512_000)
       throw Object.assign(new Error("BODY_TOO_LARGE"), { status: 413 });
     chunks.push(chunk);
   }
@@ -201,7 +210,7 @@ export async function startDemoServer({ port = 8788 } = {}) {
         "Content-Security-Policy",
         "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       );
-      if (FILES[url.pathname] && request.method === "GET") {
+      if (Object.hasOwn(FILES, url.pathname) && request.method === "GET") {
         const [name, mimeType] = FILES[url.pathname];
         const content = await readFile(
           new URL(`../demo/${name}`, import.meta.url),
@@ -218,7 +227,7 @@ export async function startDemoServer({ port = 8788 } = {}) {
             role,
           })),
           demoAdminCode: DEMO_CODE,
-          stage: 3,
+          stage: 4,
         });
       }
       if (url.pathname === "/demo/credential" && request.method === "POST") {

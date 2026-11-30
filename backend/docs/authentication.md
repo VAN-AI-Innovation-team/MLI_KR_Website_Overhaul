@@ -6,7 +6,7 @@
 
 | 메서드와 경로 | 처리 | 인증 |
 | --- | --- | --- |
-| GET `/api/health` | 두 DB와 현재 3단계 스키마 확인 | 공개 |
+| GET `/api/health` | 두 DB와 현재 4단계 스키마 확인 | 공개 |
 | GET `/api/auth/config` | 클라이언트 ID·정책 버전·지원 언어와 설정 상태 | 공개 |
 | POST `/api/auth/challenge` | 일회용 nonce·CSRF 토큰과 HttpOnly 로그인 쿠키 발급 | Origin |
 | POST `/api/auth/google` | Google 서명 검증·가입·정책 재동의·회원 세션 교체 | 로그인 쿠키·nonce·CSRF·Origin |
@@ -95,7 +95,7 @@ Google ID 토큰 검증에는 공개 JWKS를 사용합니다. 클라이언트 se
 
 `npm.cmd run test:runtime`은 빌드한 기본 Worker를 Miniflare와 격리된 로컬 D1에서 실행해 로그인·프로필 수정·내 활동 조회·관리자 역할·로그아웃을 검증합니다. 해당 테스트 프로세스의 외부 호출 처리기에서 Google JWKS 응답만 테스트 공개 키로 대체합니다. 일반 개발 서버와 운영 Worker는 Google의 고정 공개 키 URL을 사용합니다.
 
-다음 연결 대상은 상담·Contact 접수, Turnstile, 관리자 신청함, 게시판 쓰기·수정·신고와 발행 처리입니다.
+상담·Contact·Turnstile·관리자 신청함은 [3단계](intake.md), 게시판·댓글·신고·검수·발행은 [4단계](editorial.md)에 연결했습니다. 이후에는 실제 홈페이지와 운영 설정을 연결합니다.
 
 공식 근거
 

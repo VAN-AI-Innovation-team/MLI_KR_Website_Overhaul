@@ -33,7 +33,7 @@ export async function ownActivity(request, env, member, kind) {
     throw new HttpError(400, 'PAGINATION_INVALID');
   }
   const sql = kind === 'posts' ? `
-    SELECT p.id, p.board_type, p.status, p.created_at, p.updated_at,
+    SELECT p.id, p.board_type, p.status, p.version, p.created_at, p.updated_at,
       CASE WHEN p.status <> 'deleted' THEN p.slug END AS slug,
       CASE WHEN p.status <> 'deleted' THEN COALESCE(t.title, original.title) END AS title,
       CASE WHEN p.status <> 'deleted' THEN p.public_moderation_reason END AS moderation_reason
@@ -42,7 +42,7 @@ export async function ownActivity(request, env, member, kind) {
     LEFT JOIN post_translations original ON original.post_id = p.id AND original.locale = p.original_language
     WHERE p.author_id = ? ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?
   ` : `
-    SELECT c.id, c.post_id, c.status, c.created_at, c.updated_at,
+    SELECT c.id, c.post_id, c.status, c.version, c.created_at, c.updated_at,
       CASE WHEN c.status <> 'deleted' THEN c.body END AS body,
       CASE WHEN p.status = 'published' THEN p.slug END AS post_slug,
       CASE WHEN p.status = 'published' THEN 'public' ELSE 'unavailable' END AS post_visibility,

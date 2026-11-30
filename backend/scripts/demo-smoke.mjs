@@ -7,7 +7,7 @@ function browser() {
   return {
     async call(
       path,
-      { method = "GET", body, csrf, origin = server.origin } = {},
+      { method = "GET", body, csrf, key, origin = server.origin } = {},
     ) {
       const headers = new Headers();
       if (origin) headers.set("Origin", origin);
@@ -22,6 +22,7 @@ function browser() {
       );
       if (body !== undefined) headers.set("Content-Type", "application/json");
       if (csrf) headers.set("X-CSRF-Token", csrf);
+      if (key) headers.set('Idempotency-Key', key);
       const response = await fetch(`${server.origin}${path}`, {
         method,
         headers,
@@ -61,7 +62,7 @@ async function login(client, account) {
 }
 
 try {
-  for (const path of ["/", "/style.css", "/app.js"]) {
+  for (const path of ["/", "/style.css", "/app.js", '/stage3', '/stage4', '/stage4.css', '/stage4.js']) {
     const response = await fetch(`${server.origin}${path}`);
     assert.equal(response.status, 200);
     assert.ok(
@@ -149,6 +150,23 @@ try {
   });
   assert.equal(granted.response.status, 200);
   assert.equal((await operator.call("/api/admin/session")).body.role, "admin");
+  const newPost = await member.call('/api/posts', { method: 'POST', csrf: memberSession.csrfToken,
+    body: { title: '데모 HTTP 게시글', body: '작성부터 검수와 발행까지' } });
+  assert.equal(newPost.response.status, 201, JSON.stringify(newPost.body));
+  const postId = newPost.body.item.id;
+  assert.equal((await member.call(`/api/posts/${postId}`)).response.status, 404);
+  const approved = await operator.call(`/api/admin/posts/${postId}/approve`, { method: 'POST', csrf: granted.body.csrfToken, body: { version: 1 } });
+  assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
+  const published = await operator.call(`/api/admin/posts/${postId}/publish`, { method: 'POST', csrf: granted.body.csrfToken, body: { version: 2 } });
+  assert.equal(published.response.status, 200, JSON.stringify(published.body));
+  assert.equal((await member.call(`/api/posts/${postId}`)).body.item.title, '데모 HTTP 게시글');
+  const comment = await member.call(`/api/posts/${postId}/comments`, { method: 'POST', csrf: memberSession.csrfToken, body: { body: '데모 댓글' } });
+  assert.equal(comment.response.status, 201, JSON.stringify(comment.body));
+  assert.equal((await member.call(`/api/posts/${postId}/comments`)).body.items[0].isOwn, true);
+  const hidden = await operator.call('/api/admin/moderation', { method: 'POST', csrf: granted.body.csrfToken, key: crypto.randomUUID(),
+    body: { targetType: 'post', targetId: postId, version: 3, action: 'hide', reason: '데모 운영 조치' } });
+  assert.equal(hidden.response.status, 200, JSON.stringify(hidden.body));
+  assert.equal((await member.call(`/api/posts/${postId}`)).response.status, 404);
   assert.equal(
     (
       await operator.call("/api/auth/logout", {
@@ -165,7 +183,7 @@ try {
   );
   const summary = (await operator.call("/demo/state")).body;
   assert.equal(summary.opsTables, 18);
-  assert.equal(summary.publicTables, 6);
+  assert.equal(summary.publicTables, 7);
   assert.equal(summary.views, 2);
   assert.equal(summary.users, 3);
   assert.equal(summary.adminSessions, 0);

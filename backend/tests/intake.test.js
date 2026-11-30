@@ -464,6 +464,8 @@ test('stage 3 migration preserves an existing stage 2 intake and health requires
   assert.equal((await f.call('/api/health')).response.status, 503);
   old.exec(readFileSync(new URL('../migrations/ops/0006_intake_protection.sql', import.meta.url), 'utf8'));
   assert.equal(old.prepare('SELECT name FROM consultations').get().name, '기존 신청자');
-  assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 3 });
+  assert.equal((await f.call('/api/health')).response.status, 503);
+  old.exec(readFileSync(new URL('../migrations/ops/0007_editorial_workflow.sql', import.meta.url), 'utf8'));
+  assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 4 });
   assert.deepEqual(old.prepare('PRAGMA foreign_key_check').all(), []);
 });
