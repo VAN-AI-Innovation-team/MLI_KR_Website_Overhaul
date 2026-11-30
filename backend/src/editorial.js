@@ -8,7 +8,9 @@ const PUBLIC_COLUMNS = `p.id, p.board_type AS boardType, p.slug, p.author_displa
   p.original_language AS originalLanguage, p.comments_enabled AS commentsEnabled, p.is_pinned AS isPinned,
   p.source_version AS version, p.published_at AS publishedAt, p.updated_at AS updatedAt,
   COALESCE(t.locale, original.locale) AS locale, COALESCE(t.title, original.title) AS title,
-  COALESCE(t.summary, original.summary) AS summary`;
+  COALESCE(t.summary, original.summary) AS summary,
+  COALESCE(NULLIF(t.meta_title, ''), t.title, NULLIF(original.meta_title, ''), original.title) AS metaTitle,
+  COALESCE(NULLIF(t.meta_description, ''), t.summary, NULLIF(original.meta_description, ''), original.summary) AS metaDescription`;
 const PUBLIC_FROM = `FROM published_posts p
   JOIN published_post_translations original ON original.post_id = p.id AND original.locale = p.original_language AND original.source_version = p.source_version
   LEFT JOIN published_post_translations t ON t.post_id = p.id AND t.locale = ? AND t.source_version = p.source_version`;
@@ -42,7 +44,8 @@ export async function listPosts(request, env) {
   const candidates = await env.CONTENT_DB.prepare(`SELECT ${PUBLIC_COLUMNS} ${PUBLIC_FROM}
     ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}
     ORDER BY p.is_pinned DESC, p.published_at DESC, p.id DESC LIMIT ? OFFSET ?`).bind(...values, limit + 1, offset).all();
-  const items = await visiblePosts(env, candidates.results.slice(0, limit));
+  const items = (await visiblePosts(env, candidates.results.slice(0, limit)))
+    .map(item => ({ ...item, requestedLocale: locale, isFallback: item.locale !== locale }));
   // Offset counts inspected public copies, including any suppressed stale copy.
   return json({ items, nextOffset: candidates.results.length > limit ? offset + limit : null, limit, offset });
 }
@@ -53,7 +56,7 @@ export async function publicPost(env, id, locale = 'ko') {
     ${PUBLIC_FROM} WHERE p.id = ?`).bind(locale, id).first();
   const [item] = await visiblePosts(env, copy ? [copy] : []);
   if (!item) throw new HttpError(404, 'POST_NOT_FOUND');
-  return item;
+  return { ...item, requestedLocale: locale, isFallback: item.locale !== locale };
 }
 
 export async function readPost(request, env, id) {
@@ -71,6 +74,7 @@ export async function readOwnPost(request, env, id, member, revisions = false) {
 
 export async function postRevisions(env, id) {
   const result = await env.OPS_DB.prepare(`SELECT id, locale, version, title, summary, body,
+    meta_title AS metaTitle, meta_description AS metaDescription,
     editor_id AS editorId, created_at AS createdAt FROM post_revisions WHERE post_id = ?
     ORDER BY created_at DESC, version DESC LIMIT 100`).bind(id).all();
   return json({ items: result.results, contentFormat: 'plain_text' });
@@ -93,13 +97,16 @@ export async function commitPost(env, current, actor, changes, action, now, extr
 
 export async function createPost(request, env, body, actor, now, admin = false) {
   query(request);
-  onlyFields(body, ['title', 'summary', 'body', 'locale', 'commentsEnabled', 'status', ...(admin ? ['boardType', 'slug', 'isPinned'] : [])]);
+  onlyFields(body, ['title', 'summary', 'body', 'locale', 'commentsEnabled', 'status',
+    ...(admin ? ['boardType', 'slug', 'isPinned', 'metaTitle', 'metaDescription'] : [])]);
   const board = admin ? body.boardType ?? 'notice' : 'community';
   if (!BOARDS.includes(board)) throw new HttpError(400, 'INVALID_BOARD');
   const locale = language(body.locale);
   const title = text(body.title, 200);
   const summary = text(body.summary ?? '', 1000, true, true) ?? '';
   const content = text(body.body, 100000, false, true);
+  const metaTitle = text(body.metaTitle ?? '', 200, true) ?? '';
+  const metaDescription = text(body.metaDescription ?? '', 320, true) ?? '';
   const status = body.status ?? (admin ? 'draft' : 'review');
   if (!['draft', 'review'].includes(status)) throw new HttpError(400, 'INVALID_STATUS');
   const comments = body.commentsEnabled === undefined ? 1 : boolean(body.commentsEnabled);
@@ -116,8 +123,8 @@ export async function createPost(request, env, body, actor, now, admin = false) 
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
         .bind(id, board, actor.session.user_id, slug, locale, status, comments, pinned, now, now),
       audit(env.OPS_DB, eventId, actor.session.user_id, 'post.created', 'post', id, null, status, now),
-      env.OPS_DB.prepare(`INSERT INTO post_translations (post_id, locale, title, summary, body, status, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?)`).bind(id, locale, title, summary, content, status === 'review' ? 'review' : 'draft', now),
+      env.OPS_DB.prepare(`INSERT INTO post_translations (post_id, locale, title, summary, body, status, updated_at, meta_title, meta_description)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, locale, title, summary, content, status === 'review' ? 'review' : 'draft', now, metaTitle, metaDescription),
       job(env.OPS_DB, eventId, 'post', id, 1, status, now),
     ]);
   } catch (error) {
@@ -129,7 +136,8 @@ export async function createPost(request, env, body, actor, now, admin = false) 
 
 export async function updatePost(request, env, body, id, actor, now, admin = false) {
   query(request);
-  onlyFields(body, ['version', 'title', 'summary', 'body', 'commentsEnabled', 'status', ...(admin ? ['locale', 'isPinned'] : [])]);
+  onlyFields(body, ['version', 'title', 'summary', 'body', 'commentsEnabled', 'status',
+    ...(admin ? ['locale', 'isPinned', 'metaTitle', 'metaDescription'] : [])]);
   version(body.version);
   if (Object.keys(body).length < 2) throw new HttpError(400, 'EMPTY_UPDATE');
   const current = await postRecord(env, id);
@@ -140,11 +148,13 @@ export async function updatePost(request, env, body, id, actor, now, admin = fal
   const status = body.status ?? (current.status === 'draft' ? 'draft' : 'review');
   if (!['draft', 'review'].includes(status)) throw new HttpError(400, 'INVALID_STATUS');
   const old = await env.OPS_DB.prepare('SELECT * FROM post_translations WHERE post_id = ? AND locale = ?').bind(id, locale).first();
-  const changed = ['title', 'summary', 'body'].some(key => Object.hasOwn(body, key));
+  const changed = ['title', 'summary', 'body', 'metaTitle', 'metaDescription'].some(key => Object.hasOwn(body, key));
   if (!old && !changed) throw new HttpError(400, 'TRANSLATION_CONTENT_REQUIRED');
   const title = changed ? text(Object.hasOwn(body, 'title') ? body.title : old?.title, 200) : null;
   const summary = changed ? text(Object.hasOwn(body, 'summary') ? body.summary : old?.summary ?? '', 1000, true, true) ?? '' : null;
   const content = changed ? text(Object.hasOwn(body, 'body') ? body.body : old?.body, 100000, false, true) : null;
+  const metaTitle = text(body.metaTitle ?? old?.meta_title ?? '', 200, true) ?? '';
+  const metaDescription = text(body.metaDescription ?? old?.meta_description ?? '', 320, true) ?? '';
   const changes = { status };
   if (body.commentsEnabled !== undefined) changes.comments_enabled = boolean(body.commentsEnabled);
   if (admin && body.isPinned !== undefined) changes.is_pinned = boolean(body.isPinned);
@@ -153,14 +163,18 @@ export async function updatePost(request, env, body, id, actor, now, admin = fal
     const gate = 'EXISTS (SELECT 1 FROM audit_events WHERE id = ?)';
     const statements = [];
     if (old) statements.push(env.OPS_DB.prepare(`INSERT INTO post_revisions
-      (id, post_id, locale, version, title, summary, body, editor_id, created_at)
-      SELECT ?, post_id, locale, version, title, summary, body, ?, ? FROM post_translations WHERE post_id = ? AND locale = ? AND ${gate}`)
+      (id, post_id, locale, version, title, summary, body, editor_id, created_at, meta_title, meta_description)
+      SELECT ?, post_id, locale, version, title, summary, body, ?, ?, meta_title, meta_description
+      FROM post_translations WHERE post_id = ? AND locale = ? AND ${gate}`)
       .bind(crypto.randomUUID(), actor.session.user_id, now, id, locale, eventId));
-    statements.push(env.OPS_DB.prepare(`INSERT INTO post_translations (post_id, locale, title, summary, body, status, version, updated_at)
-      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gate}
+    statements.push(env.OPS_DB.prepare(`INSERT INTO post_translations
+      (post_id, locale, title, summary, body, status, version, updated_at, meta_title, meta_description)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ? WHERE ${gate}
       ON CONFLICT(post_id, locale) DO UPDATE SET title = excluded.title, summary = excluded.summary, body = excluded.body,
-        status = excluded.status, version = excluded.version, reviewed_by = NULL, approved_at = NULL, updated_at = excluded.updated_at`)
-      .bind(id, locale, title, summary, content, status === 'review' ? 'review' : 'draft', old ? old.version + 1 : 1, now, eventId));
+        status = excluded.status, version = excluded.version, reviewed_by = NULL, approved_at = NULL, updated_at = excluded.updated_at,
+        meta_title = excluded.meta_title, meta_description = excluded.meta_description`)
+      .bind(id, locale, title, summary, content, status === 'review' ? 'review' : 'draft',
+        old ? old.version + 1 : 1, now, metaTitle, metaDescription, eventId));
     if (locale === current.original_language) statements.push(env.OPS_DB.prepare(`UPDATE post_translations
       SET status = 'review', reviewed_by = NULL, approved_at = NULL, updated_at = ? WHERE post_id = ? AND locale <> ? AND ${gate}`)
       .bind(now, id, locale, eventId));

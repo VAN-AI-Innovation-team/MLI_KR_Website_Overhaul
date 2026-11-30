@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { resolve } from "node:path";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { convertV4MiniflareOptions, Miniflare } from "miniflare";
 import { sha256 } from "../src/http.js";
@@ -11,6 +12,7 @@ export async function createLocalAuthRuntime({
   adminCode,
   adminSubjects,
   intake = false,
+  guide = null,
 }) {
   const keys = await generateKeyPair("RS256");
   const jwk = {
@@ -23,12 +25,28 @@ export async function createLocalAuthRuntime({
     termsVersion: "local-test-terms-v1",
     privacyVersion: "local-test-privacy-v1",
   };
+  const buildDir = fileURLToPath(new URL('../.build/', import.meta.url));
+  const entry = guide ? {
+    modulesRoot: buildDir,
+    modules: [
+      { type: 'ESModule', path: resolve(buildDir, 'local-guide-worker.mjs'),
+        contents: readFileSync(new URL('./local-guide-worker.mjs', import.meta.url), 'utf8') },
+      { type: 'ESModule', path: resolve(buildDir, 'worker.js') },
+    ],
+    serviceBindings: {
+      GUIDE_FIXTURE: async request => {
+        try {
+          const fixture = await guide.generate(await request.json());
+          return fixture instanceof Response ? fixture : Response.json(fixture);
+        } catch {
+          return new Response(null, { status: 503 });
+        }
+      },
+    },
+  } : { modules: true, scriptPath: resolve(buildDir, 'worker.js') };
   const simulator = new Miniflare(
     convertV4MiniflareOptions({
-      modules: true,
-      scriptPath: fileURLToPath(
-        new URL("../.build/worker.js", import.meta.url),
-      ),
+      ...entry,
       compatibilityDate: "2026-11-08",
       bindings: {
         APP_ORIGIN: origin,
@@ -38,6 +56,11 @@ export async function createLocalAuthRuntime({
         PRIVACY_VERSION: policies.privacyVersion,
         ADMIN_GOOGLE_SUBJECTS: adminSubjects.join(","),
         ADMIN_CODE_SHA256: await sha256(adminCode),
+        ...(guide ? {
+          MLI_AI_ENABLED: 'true', ENABLE_PAID_APIS: 'false',
+          MLI_AI_RATE_SECRET: crypto.randomUUID(),
+          MLI_AI_DAILY_NEURONS: String(guide.budget ?? 2500),
+        } : {}),
         ...(intake ? {
           INTAKE_PRIVACY_VERSION: 'local-test-intake-v1',
           MARKETING_CONSENT_VERSION: 'local-test-marketing-v1',
@@ -50,6 +73,11 @@ export async function createLocalAuthRuntime({
         CONTENT_DB: "isolated-local-auth-content",
       },
       outboundService: async (request) => {
+        const url = new URL(request.url);
+        if (guide?.hasPage && request.method === 'HEAD' && url.origin === origin) {
+          return guide.hasPage(url.pathname) ? new Response(null, { headers: { 'Content-Type': 'text/html' } })
+            : new Response(null, { status: 404 });
+        }
         if (intake && request.url === 'https://challenges.cloudflare.com/turnstile/v0/siteverify') {
           const input = await request.json();
           const action = input.response.split(':')[0];

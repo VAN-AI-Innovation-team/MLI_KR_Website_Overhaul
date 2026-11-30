@@ -44,7 +44,7 @@ npm.cmd run db:migrate:local
 npm.cmd run dev
 ```
 
-기존 1·2단계 DB에는 `0006_intake_protection.sql`이 추가 적용됩니다. 기존 회원·세션·접수 데이터는 보존합니다. 현재 4단계의 GET `/api/health`는 `{"status":"ok","stage":4}`를 반환하며 접수 보호 테이블도 함께 검사합니다.
+기존 1·2단계 DB에는 `0006_intake_protection.sql`이 추가 적용됩니다. 기존 회원·세션·접수 데이터는 보존합니다. 현재 5단계의 GET `/api/health`는 `{"status":"ok","stage":5}`를 반환하며 접수 보호 테이블도 함께 검사합니다.
 
 ## 프런트엔드 접수 계약
 

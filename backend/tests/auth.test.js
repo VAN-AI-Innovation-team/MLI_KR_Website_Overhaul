@@ -141,7 +141,8 @@ test('stage 2 migration preserves stage 1 users and health detects a missing upg
   ops.exec(readFileSync(new URL('../migrations/ops/0006_intake_protection.sql', import.meta.url), 'utf8'));
   assert.equal((await browser(f).call('/api/health')).response.status, 503);
   ops.exec(readFileSync(new URL('../migrations/ops/0007_editorial_workflow.sql', import.meta.url), 'utf8'));
-  assert.deepEqual((await browser(f).call('/api/health')).body, { status: 'ok', stage: 4 });
+  ops.exec(readFileSync(new URL('../migrations/ops/0008_guide.sql', import.meta.url), 'utf8'));
+  assert.deepEqual((await browser(f).call('/api/health')).body, { status: 'ok', stage: 5 });
 });
 
 test('Google signup verifies a signed token, records consent and stores only hashed tokens', async t => {

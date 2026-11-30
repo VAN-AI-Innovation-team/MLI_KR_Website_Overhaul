@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const state = { demo: null, member: null, admin: null, board: '', q: '', locale: 'ko', offset: 0, history: [], next: null,
   mineOffset: 0, commentsOffset: 0, adminOffset: 0, reportsOffset: 0, jobsOffset: 0, auditOffset: 0, adminCommentsOffset: 0,
-  selected: null, reviewLocale: 'ko', reader: null, commentOffset: null, editing: null, report: null, pane: 'editorial' };
+  selected: null, reviewLocale: 'ko', reader: null, commentOffset: null, editing: null, report: null, pane: 'editorial', stage: 4 };
 const names = { community: '이야기', notice: '공지', press: '보도자료', insight: '인사이트', research: '연구', page: '안내', coverage: '언론 보도',
   draft: '초안', review: '검수 대기', published: '공개', hidden: '숨김', deleted: '삭제', archived: '보관', approved: '승인',
   new: '새 신고', reviewing: '확인 중', resolved: '처리 완료', dismissed: '기각', pending: '대기', failed: '반영 실패', done: '반영 완료', processing: '처리 중' };
@@ -181,12 +181,15 @@ function composer(item = null, admin = false, locale) {
   $('board-type-label').hidden = !admin; $('write-board').disabled = Boolean(item); $('write-board').value = item?.boardType ?? 'notice';
   $('write-locale').disabled = Boolean(item && !admin); $('write-locale').value = locale ?? item?.originalLanguage ?? 'ko';
   $('pinned-label').hidden = !admin; $('write-comments').checked = item?.commentsEnabled ?? true; $('write-pinned').checked = item?.isPinned ?? false;
+  $('write-seo').hidden = !admin || state.stage < 5;
   fillTranslation(); $('edit-note').textContent = item ? '공개된 글을 수정하면 검수 후 다시 공개됩니다. 이전 내용은 수정 이력에 남습니다.' : '본문은 일반 텍스트로 저장됩니다.';
   $('composer').showModal();
 }
 function fillTranslation() {
   const t = state.editing?.item?.translations.find(t => t.locale === $('write-locale').value);
   $('write-title').value = t?.title ?? ''; $('write-summary').value = t?.summary ?? ''; $('write-body').value = t?.body ?? '';
+  $('write-meta-title').value = t?.metaTitle ?? '';
+  $('write-meta-description').value = t?.metaDescription ?? '';
 }
 function newPost(admin = false) {
   if (!state.member) return message('상단의 테스트 회원으로 입장한 뒤 이야기를 작성해 주세요.', true);
@@ -331,7 +334,14 @@ $('post-form').addEventListener('submit', event => { event.preventDefault(); con
   const body = { title: $('write-title').value, summary: $('write-summary').value, body: $('write-body').value,
     commentsEnabled: $('write-comments').checked, status: submit.value || 'review' };
   if (admin || !item) body.locale = $('write-locale').value;
-  if (admin) { body.isPinned = $('write-pinned').checked; if (!item) body.boardType = $('write-board').value; }
+  if (admin) {
+    body.isPinned = $('write-pinned').checked;
+    if (state.stage >= 5) {
+      body.metaTitle = $('write-meta-title').value;
+      body.metaDescription = $('write-meta-description').value;
+    }
+    if (!item) body.boardType = $('write-board').value;
+  }
   if (item) body.version = item.version;
   const result = await api(`${admin ? '/api/admin/posts' : '/api/posts'}${item ? `/${item.id}` : ''}`, { method: item ? 'PATCH' : 'POST',
     csrf: admin ? state.admin.csrfToken : state.member.csrfToken, body });
@@ -367,6 +377,14 @@ for (const [prefix, key, load, size] of [['mine', 'mineOffset', loadMine, 8], ['
 }
 window.addEventListener('hashchange', route);
 (async () => {
-  try { state.demo = await api('/demo/config').catch(() => null); $('demo-banner').hidden = !state.demo; await session(); route(); await refresh(); }
+  try {
+    const [demo, health] = await Promise.all([api('/demo/config').catch(() => null), api('/api/health').catch(() => null)]);
+    state.demo = demo;
+    state.stage = health?.stage ?? demo?.stage ?? 4;
+    $('demo-banner').hidden = !state.demo;
+    await session();
+    route();
+    await refresh();
+  }
   catch (error) { message(error.message, true); empty($('post-list'), '서버 연결을 확인한 뒤 새로고침해 주세요.'); }
 })();

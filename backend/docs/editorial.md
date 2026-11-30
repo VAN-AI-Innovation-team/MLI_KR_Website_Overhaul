@@ -114,7 +114,7 @@ npm.cmd run test:demo
 npm.cmd run check
 ```
 
-4단계는 `migrations/ops/0007_editorial_workflow.sql`과 `migrations/content/0002_publication_versions.sql`을 적용합니다. 기존 회원·접수·게시글·신고를 보존하며 기존 원본의 공개 복사본 확인 작업을 큐에 추가합니다. 두 DB를 업그레이드하면 `/api/health`가 `{"status":"ok","stage":4}`를 반환합니다.
+4단계는 `migrations/ops/0007_editorial_workflow.sql`과 `migrations/content/0002_publication_versions.sql`을 적용합니다. 기존 회원·접수·게시글·신고를 보존하며 기존 원본의 공개 복사본 확인 작업을 큐에 추가합니다. 현재 [5단계 마이그레이션](guide.md)까지 적용하면 `/api/health`가 `{"status":"ok","stage":5}`를 반환합니다.
 
 단위·통합 검증에는 소유권·권한·CSRF·입력 제한, 승인된 언어만 공개, 수정 이력, 동시 수정, 중복 신고·운영 조치, 감사·발행 작업 실패 롤백, 공개 반영 실패·재시도와 오래된 발행 방지를 포함합니다. 실제 로컬 D1 검증은 빌드한 기본 Worker로 같은 주요 흐름을 실행하고, HTTP 데모 검증은 로그인·쿠키 격리와 작성→검수→발행→댓글→숨김을 확인합니다.
 

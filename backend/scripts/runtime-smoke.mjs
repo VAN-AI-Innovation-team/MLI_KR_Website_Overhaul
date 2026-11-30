@@ -36,7 +36,7 @@ try {
     }
     return { status: response.status, body: await response.json() };
   }
-  assert.deepEqual((await call('/api/health')).body, { status: 'ok', stage: 4 });
+  assert.deepEqual((await call('/api/health')).body, { status: 'ok', stage: 5 });
   const intakeConfig = await call('/api/intake/config');
   assert.equal(intakeConfig.status, 200);
   const intakeBody = {

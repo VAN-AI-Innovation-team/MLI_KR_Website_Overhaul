@@ -47,11 +47,12 @@ export function audit(db, eventId, actorId, action, type, id, before, after, now
     .bind(eventId, actorId, action, type, id, before, after, eventId, now);
 }
 export function job(db, eventId, type, id, targetVersion, status, now) {
+  const operation = status === 'published' || status === 'approved' ? 'sync' : 'remove';
   return db.prepare(`INSERT INTO publication_jobs
     (id, target_type, target_id, target_version, operation, available_at, created_at, updated_at)
     SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM audit_events WHERE id = ?)
     ON CONFLICT(target_type, target_id, target_version) DO UPDATE SET status = 'pending', updated_at = excluded.updated_at`)
-    .bind(crypto.randomUUID(), type, id, targetVersion, status === 'published' ? 'sync' : 'remove', now, now, now, eventId);
+    .bind(crypto.randomUUID(), type, id, targetVersion, operation, now, now, now, eventId);
 }
 export async function postRecord(env, id) {
   identifier(id);
@@ -62,6 +63,7 @@ export async function postRecord(env, id) {
 export async function privatePost(env, id) {
   const p = await postRecord(env, id);
   const translations = await env.OPS_DB.prepare(`SELECT locale, title, summary, body, status, version,
+    meta_title AS metaTitle, meta_description AS metaDescription,
     reviewed_by AS reviewedBy, approved_at AS approvedAt FROM post_translations WHERE post_id = ? ORDER BY locale`).bind(id).all();
   return { id: p.id, boardType: p.board_type, authorId: p.author_id, slug: p.slug,
     originalLanguage: p.original_language, status: p.status, version: p.version,

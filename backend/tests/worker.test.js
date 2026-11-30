@@ -14,7 +14,7 @@ test('health verifies both schemas without caching its response', async () => {
   const response = await worker.fetch(new Request('http://localhost/api/health'), environment());
   assert.equal(response.status, 200);
   assert.equal(response.headers.get('cache-control'), 'no-store');
-  assert.deepEqual(await response.json(), { status: 'ok', stage: 4 });
+  assert.deepEqual(await response.json(), { status: 'ok', stage: 5 });
 });
 
 test('database failures return a generic unavailable response', async () => {
@@ -23,8 +23,8 @@ test('database failures return a generic unavailable response', async () => {
   assert.equal((await response.text()).includes('private-sql-or-secret'), false);
 });
 
-test('unimplemented AI APIs and arbitrary user lookup remain unavailable', async () => {
-  for (const path of ['/api/ai', '/api/users', '/api/knowledge']) {
+test('unknown APIs and arbitrary user lookup remain unavailable', async () => {
+  for (const path of ['/api/ai', '/api/users', '/api/guide/private']) {
     const response = await worker.fetch(new Request(`http://localhost${path}`), environment());
     assert.equal(response.status, 404);
   }

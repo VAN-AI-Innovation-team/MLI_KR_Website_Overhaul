@@ -2,8 +2,11 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { createLocalAuthRuntime } from "./local-auth-runtime.mjs";
 import { projectPost } from '../src/publication.js';
+import { demoGuideResponse, renderGuidePage, seedGuide } from './guide-demo.mjs';
 
 export const DEMO_CODE = "MLI-DEMO-ADMIN-2026-LOCAL-ONLY-123456";
 const ACCOUNTS = [
@@ -39,6 +42,11 @@ const FILES = {
   "/stage4": ["stage4.html", "text/html; charset=utf-8"],
   "/stage4.css": ["stage4.css", "text/css; charset=utf-8"],
   "/stage4.js": ["stage4.js", "text/javascript; charset=utf-8"],
+  '/stage5/admin': ['guide-admin.html', 'text/html; charset=utf-8'],
+  '/guide-admin.js': ['guide-admin.js', 'text/javascript; charset=utf-8'],
+  '/guide-preview.css': ['guide-preview.css', 'text/css; charset=utf-8'],
+  '/guide-preview.js': ['guide-preview.js', 'text/javascript; charset=utf-8'],
+  '/guide-copy.js': ['guide-copy.js', 'text/javascript; charset=utf-8'],
 };
 
 async function seed(runtime) {
@@ -129,6 +137,7 @@ async function seed(runtime) {
   ]);
   const publicPosts = await runtime.ops.prepare("SELECT * FROM posts WHERE status = 'published'").all();
   for (const post of publicPosts.results) await projectPost({ OPS_DB: runtime.ops, CONTENT_DB: runtime.content }, post);
+  await seedGuide(runtime, operator.user_id, now);
   const samples = [
     { name: '김민지 (예시)', type: 'individual', status: 'new', topic: '처음 팀장을 맡았습니다. 팀원의 강점을 발견하고 업무를 배분하는 방법을 상담하고 싶습니다.', organization: null, age: 600 },
     { name: '박서연 (예시)', type: 'organization', status: 'reviewing', topic: '구성원 20명을 위한 강점 기반 리더십 워크숍을 준비하고 있습니다. 프로그램과 진행 방식을 논의하고 싶습니다.', organization: '함께성장 팀 (예시)', age: 3600 },
@@ -192,7 +201,7 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export async function startDemoServer({ port = 8788 } = {}) {
+export async function startDemoServer({ port = 8788, guide = { generate: demoGuideResponse }, cookiePrefix = 'mli_demo_' } = {}) {
   let runtime;
   let origin;
   const server = createServer(async (request, response) => {
@@ -218,6 +227,13 @@ export async function startDemoServer({ port = 8788 } = {}) {
         response.writeHead(200, { "Content-Type": mimeType });
         return response.end(content);
       }
+      if (request.method === 'GET' || request.method === 'HEAD') {
+        const page = renderGuidePage(url.pathname, origin);
+        if (page !== null) {
+          response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+          return response.end(request.method === 'HEAD' ? undefined : page);
+        }
+      }
       if (url.pathname === "/demo/config" && request.method === "GET") {
         return sendJson(response, 200, {
           mode: "local-test",
@@ -227,7 +243,7 @@ export async function startDemoServer({ port = 8788 } = {}) {
             role,
           })),
           demoAdminCode: DEMO_CODE,
-          stage: 4,
+          stage: 5,
         });
       }
       if (url.pathname === "/demo/credential" && request.method === "POST") {
@@ -326,8 +342,8 @@ export async function startDemoServer({ port = 8788 } = {}) {
         const cookies = (request.headers.cookie ?? "")
           .split(";")
           .map((value) => value.trim())
-          .filter((value) => value.startsWith("mli_demo_"))
-          .map((value) => value.replace(/^mli_demo_/, "mli_"));
+          .filter((value) => value.startsWith(cookiePrefix))
+          .map((value) => 'mli_' + value.slice(cookiePrefix.length));
         if (cookies.length) headers.set("Cookie", cookies.join("; "));
         const body = ["GET", "HEAD"].includes(request.method)
           ? undefined
@@ -343,10 +359,15 @@ export async function startDemoServer({ port = 8788 } = {}) {
         }
         const outgoingCookies = result.headers
           .getSetCookie()
-          .map((value) => value.replace(/^mli_/, "mli_demo_"));
+          .map((value) => value.replace(/^mli_/, cookiePrefix));
         if (outgoingCookies.length)
           response.setHeader("Set-Cookie", outgoingCookies);
         response.writeHead(result.status);
+        if (result.headers.get('content-type')?.startsWith('text/event-stream') && result.body) {
+          response.flushHeaders();
+          await pipeline(Readable.fromWeb(result.body), response);
+          return;
+        }
         return response.end(Buffer.from(await result.arrayBuffer()));
       }
       return sendJson(response, 404, { error: "NOT_FOUND" });
@@ -369,6 +390,7 @@ export async function startDemoServer({ port = 8788 } = {}) {
       adminCode: DEMO_CODE,
       adminSubjects: ["demo-operator"],
       intake: true,
+      guide: guide ? { ...guide, hasPage: path => renderGuidePage(path, origin) !== null } : null,
     });
     await seed(runtime);
   } catch (error) {
@@ -394,7 +416,7 @@ if (
   const port = portIndex < 0 ? 8788 : Number(process.argv[portIndex + 1]);
   if (!Number.isInteger(port) || port < 1 || port > 65535)
     throw new Error("Invalid local demo port");
-  const demo = await startDemoServer({ port });
+  const demo = await startDemoServer({ port, cookiePrefix: port === 8790 ? 'mli_guide_demo_' : 'mli_demo_' });
   console.log(`MLI backend demo ready at ${demo.origin}`);
   console.log(
     "Local test authentication with isolated D1 storage. Google account setup is required for real sign-in.",

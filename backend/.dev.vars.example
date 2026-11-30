@@ -20,3 +20,9 @@ INTAKE_PRIVACY_VERSION=""
 MARKETING_CONSENT_VERSION=""
 # Optional: approved retention period in days (1..36500); blank stores NULL.
 INTAKE_RETENTION_DAYS=""
+
+# Stage 5: keep disabled until the institution has configured its Workers AI binding
+# and confirmed the model, approved material, and account plan.
+MLI_AI_ENABLED="false"
+MLI_AI_RATE_SECRET=""
+MLI_AI_DAILY_NEURONS="2500"

@@ -131,7 +131,8 @@ test('member posts require origin and CSRF, start in review, and enforce ownersh
 test('official publication requires approval, publishes only approved locales and excludes all private fields', async t => {
   const f = await fixture(t);
   const editor = await f.actor('editor');
-  const draft = await f.create(editor, { boardType: 'notice', slug: 'official-notice', body: '<script>alert(1)</script>' }, true);
+  const draft = await f.create(editor, { boardType: 'notice', slug: 'official-notice', body: '<script>alert(1)</script>',
+    metaTitle: '공식 공지 검색 제목', metaDescription: '한국어 원문 검색 설명' }, true);
   assert.equal((await f.call(`/api/admin/posts/${draft.id}/publish`, { method: 'POST', actor: editor, body: { version: 1 } })).status, 409);
   const withTranslation = await f.call(`/api/admin/posts/${draft.id}`, { method: 'PATCH', actor: editor,
     body: { version: 1, locale: 'en', title: 'Leadership', body: 'English draft' } });
@@ -140,6 +141,9 @@ test('official publication requires approval, publishes only approved locales an
   assert.equal(published.status, 'published');
   const publicItem = (await f.call(`/api/posts/${draft.id}?locale=en`)).body.item;
   assert.equal(publicItem.locale, 'ko');
+  assert.equal(publicItem.requestedLocale, 'en');
+  assert.equal(publicItem.isFallback, true);
+  assert.equal(publicItem.metaTitle, '공식 공지 검색 제목');
   assert.equal(publicItem.body, '<script>alert(1)</script>');
   assert.equal(publicItem.contentFormat, 'plain_text');
   for (const field of ['authorId', 'reviewedBy', 'approvedAt', 'email', 'subject', 'translations']) assert.ok(!(field in publicItem));
@@ -334,7 +338,11 @@ test('stage 4 additive migrations preserve old content, queue reconciliation and
   assert.equal(count(oldOps, 'publication_jobs'), 1);
   assert.equal((await f.call('/api/health')).status, 503);
   oldContent.exec(readFileSync(new URL('../migrations/content/0002_publication_versions.sql', import.meta.url), 'utf8'));
-  assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 4 });
+  assert.equal((await f.call('/api/health')).status, 503);
+  oldOps.exec(readFileSync(new URL('../migrations/ops/0008_guide.sql', import.meta.url), 'utf8'));
+  assert.equal((await f.call('/api/health')).status, 503);
+  oldContent.exec(readFileSync(new URL('../migrations/content/0003_guide.sql', import.meta.url), 'utf8'));
+  assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 5 });
   assert.equal(oldContent.prepare('SELECT version FROM publication_versions').get().version, 1);
   assert.deepEqual(oldOps.prepare('PRAGMA foreign_key_check').all(), []);
 });

@@ -4,6 +4,7 @@ import { ownActivity, updateProfile } from './profile.js';
 import { intakeConfig, submitIntake } from './intake.js';
 import { intakeAssignees, intakeAudit, listIntake, readIntake, updateIntake } from './intake-admin.js';
 import { editorialRoute, handleEditorial } from './editorial-router.js';
+import { guideRoute, handleGuide } from './guide-router.js';
 
 const METHODS = {
   '/api/health': ['GET'],
@@ -32,8 +33,9 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
       try {
         const path = new URL(request.url).pathname;
         const editorial = editorialRoute(path);
+        const guide = guideRoute(path);
         const intakeDetail = path.match(/^\/api\/admin\/(consultations|inquiries)\/([^/]+)$/);
-        const methods = METHODS[path] ?? (intakeDetail ? ['GET', 'PATCH'] : editorial?.methods);
+        const methods = METHODS[path] ?? (intakeDetail ? ['GET', 'PATCH'] : editorial?.methods ?? guide?.methods);
         if (!methods) throw new HttpError(404, 'NOT_FOUND');
         if (!methods.includes(request.method)) throw new HttpError(405, 'METHOD_NOT_ALLOWED', { Allow: methods.join(', ') });
         const now = clock();
@@ -49,8 +51,12 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
             env.OPS_DB.prepare('SELECT id, version FROM reports LIMIT 0').all(),
             env.OPS_DB.prepare('SELECT request_hash, result_version FROM moderation_actions LIMIT 0').all(),
             env.CONTENT_DB.prepare('SELECT target_type, target_id, version FROM publication_versions LIMIT 0').all(),
+            env.OPS_DB.prepare('SELECT id, approval_reference, original_version FROM knowledge_documents LIMIT 0').all(),
+            env.OPS_DB.prepare('SELECT id, reserved_neurons FROM guide_inference_usage LIMIT 0').all(),
+            env.CONTENT_DB.prepare('SELECT document_id, version FROM knowledge_projection_versions LIMIT 0').all(),
+            env.CONTENT_DB.prepare('SELECT version, aliases FROM route_registry LIMIT 0').all(),
           ]);
-          return json({ status: 'ok', stage: 4 });
+          return json({ status: 'ok', stage: 5 });
         }
         if (path === '/api/auth/config') {
           try {
@@ -64,6 +70,7 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
         }
         checkOrigin(request, env, !['GET', 'HEAD'].includes(request.method));
         if (editorial) return await handleEditorial(request, env, now, editorial);
+        if (guide) return await handleGuide(request, env, guide, clock);
         if (path === '/api/intake/config') return intakeConfig(env);
         if (path === '/api/consultations' || path === '/api/inquiries') {
           return await submitIntake(request, env, await readJson(request, 65_536), path.slice('/api/'.length), now, turnstileFetch);

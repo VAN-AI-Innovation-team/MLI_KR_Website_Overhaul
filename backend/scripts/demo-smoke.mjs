@@ -182,8 +182,8 @@ try {
     401,
   );
   const summary = (await operator.call("/demo/state")).body;
-  assert.equal(summary.opsTables, 18);
-  assert.equal(summary.publicTables, 7);
+  assert.equal(summary.opsTables, 19);
+  assert.equal(summary.publicTables, 8);
   assert.equal(summary.views, 2);
   assert.equal(summary.users, 3);
   assert.equal(summary.adminSessions, 0);

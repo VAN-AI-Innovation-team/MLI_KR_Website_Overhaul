@@ -1,5 +1,6 @@
 import { HttpError, json } from './http.js';
 import { onlyFields, query, page } from './editorial-common.js';
+import { projectKnowledge } from './knowledge-index.js';
 
 function stamp(db, type, id, value, operation) {
   return db.prepare(`INSERT INTO publication_versions (target_type, target_id, version, operation) VALUES (?, ?, ?, ?)
@@ -12,7 +13,7 @@ const STAMP = 'EXISTS (SELECT 1 FROM publication_versions WHERE target_type = ? 
 // field is selected explicitly. Version stamps and canonical read gates together
 // protect against delayed jobs crossing a hide/delete or a more recent edit.
 export async function projectPost(env, p) {
-  const translations = await env.OPS_DB.prepare(`SELECT locale, title, summary, body FROM post_translations
+  const translations = await env.OPS_DB.prepare(`SELECT locale, title, summary, body, meta_title, meta_description FROM post_translations
     WHERE post_id = ? AND status = 'approved'`).bind(p.id).all();
   const publishable = p.status === 'published' && translations.results.some(t => t.locale === p.original_language);
   const operation = publishable ? 'sync' : 'remove';
@@ -37,8 +38,9 @@ export async function projectPost(env, p) {
     statements.push(db.prepare(`DELETE FROM published_post_translations WHERE post_id = ? AND ${STAMP}`)
       .bind(p.id, ...guard));
     for (const t of translations.results) statements.push(db.prepare(`INSERT INTO published_post_translations
-      (post_id, locale, title, summary, body, source_version) SELECT ?, ?, ?, ?, ?, ? WHERE ${STAMP}`)
-      .bind(p.id, t.locale, t.title, t.summary, t.body, p.version, ...guard));
+      (post_id, locale, title, summary, body, source_version, meta_title, meta_description)
+      SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE ${STAMP}`)
+      .bind(p.id, t.locale, t.title, t.summary, t.body, p.version, t.meta_title, t.meta_description, ...guard));
     if (!p.comments_enabled) statements.push(db.prepare(`DELETE FROM published_comments WHERE post_id = ? AND ${STAMP}`)
       .bind(p.id, ...guard));
   }
@@ -78,12 +80,13 @@ export async function projectComment(env, c) {
 }
 
 async function deliver(env, item, now) {
-  const table = item.target_type === 'post' ? 'posts' : 'comments';
+  const table = { post: 'posts', comment: 'comments', knowledge: 'knowledge_documents' }[item.target_type];
   const current = await env.OPS_DB.prepare(`SELECT * FROM ${table} WHERE id = ?`).bind(item.target_id).first();
   if (!current) throw new Error('ORIGINAL_MISSING');
   if (current.version === item.target_version) {
     if (item.target_type === 'post') await projectPost(env, current);
-    else await projectComment(env, current);
+    else if (item.target_type === 'comment') await projectComment(env, current);
+    else await projectKnowledge(env, current, now);
   }
   // Older jobs are superseded, never replayed as old snapshots.
   await env.OPS_DB.prepare(`UPDATE publication_jobs SET status = 'done', attempts = attempts + 1,
@@ -99,12 +102,13 @@ async function deliver(env, item, now) {
   }
 }
 
-export async function flushPublications(env, now, { type, id, postId, limit = 20 } = {}) {
+export async function flushPublications(env, now, { type, id, postId, originalId, limit = 20 } = {}) {
   const condition = postId ? " AND target_type = 'comment' AND target_id IN (SELECT id FROM comments WHERE post_id = ?)"
+    : originalId ? " AND target_type = 'knowledge' AND target_id IN (SELECT id FROM knowledge_documents WHERE original_id = ?)"
     : type ? ' AND target_type = ? AND target_id = ?' : '';
-  const values = postId ? [postId] : type ? [type, id] : [];
+  const values = postId ? [postId] : originalId ? [originalId] : type ? [type, id] : [];
   const jobs = await env.OPS_DB.prepare(`SELECT id, target_type, target_id, target_version FROM publication_jobs
-    WHERE target_type IN ('post', 'comment') AND status IN ('pending', 'failed', 'processing') AND available_at <= ?${condition}
+    WHERE target_type IN ('post', 'comment', 'knowledge') AND status IN ('pending', 'failed', 'processing') AND available_at <= ?${condition}
     ORDER BY CASE target_type WHEN 'post' THEN 0 ELSE 1 END, target_version DESC, created_at, id LIMIT ?`)
     .bind(now, ...values, limit).all();
   let done = 0;
@@ -118,7 +122,7 @@ export async function flushPublications(env, now, { type, id, postId, limit = 20
     }
   }
   const pending = await env.OPS_DB.prepare(`SELECT count(*) AS n FROM publication_jobs
-    WHERE target_type IN ('post', 'comment') AND status <> 'done'${condition}`).bind(...values).first();
+    WHERE target_type IN ('post', 'comment', 'knowledge') AND status <> 'done'${condition}`).bind(...values).first();
   return { synchronized: pending.n === 0, pending: pending.n, done, failed };
 }
 
@@ -132,6 +136,13 @@ export async function publicationResult(env, type, id, now, payload, successStat
       publication.synchronized = publication.synchronized && children.synchronized;
     }
   }
+  if (type === 'knowledge') {
+    const translations = await flushPublications(env, now, { originalId: id });
+    publication.pending += translations.pending;
+    publication.done += translations.done;
+    publication.failed += translations.failed;
+    publication.synchronized = publication.synchronized && translations.synchronized;
+  }
   return json({ ...payload, publication }, publication.synchronized ? successStatus : 202);
 }
 
@@ -144,7 +155,7 @@ export async function listPublications(request, env) {
   }
   const result = await env.OPS_DB.prepare(`SELECT id, target_type AS targetType, target_id AS targetId,
     target_version AS targetVersion, operation, status, attempts, last_error_code AS lastErrorCode, updated_at AS updatedAt
-    FROM publication_jobs WHERE target_type IN ('post', 'comment')${status ? ' AND status = ?' : ''}
+    FROM publication_jobs WHERE target_type IN ('post', 'comment', 'knowledge')${status ? ' AND status = ?' : ''}
     ORDER BY updated_at DESC, id DESC LIMIT ? OFFSET ?`).bind(...(status ? [status] : []), limit, offset).all();
   return json({ items: result.results, limit, offset });
 }

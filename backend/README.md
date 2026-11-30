@@ -1,4 +1,4 @@
-# MLI 백엔드 통합 · 1–4단계
+# MLI 백엔드 통합 · 1–5단계
 
 MLI 한국지부 홈페이지 기획안의 DB 기반에 Google 로그인, 서버 세션, 회원 본인 정보·활동 조회, 관리자 인증과 상담·Contact 접수·관리 API를 연결했습니다. 회원·상담·게시물의 원본을 보관하는 `mli-ops`와 공개용 복사본을 보관하는 `mli-content`를 분리했습니다.
 
@@ -11,6 +11,8 @@ MLI 한국지부 홈페이지 기획안의 DB 기반에 Google 로그인, 서버
 3단계 API와 입력·동의·Turnstile 설정, 상태 전이·관리 권한은 [상담·Contact 연동 가이드](docs/intake.md)를 확인합니다. 비회원 접수는 Google OAuth와 별개로 동작하며 `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTAKE_PRIVACY_VERSION`이 필요합니다. 선택 마케팅 동의와 보유 일수는 확정한 정책이 있을 때만 설정합니다.
 
 ## 로컬 데모
+
+5단계 [AI 가이드](http://127.0.0.1:8790/stage5)는 `npm.cmd run demo:stage5`로 실행합니다. 승인 자료·길찾기·스트리밍·다국어 화면과 [자료 검수](http://127.0.0.1:8790/stage5/admin)를 확인할 수 있습니다. [5단계 API와 운영 설정](docs/guide.md)을 참고하세요.
 
 4단계 [커뮤니티·콘텐츠 운영](http://127.0.0.1:8788/stage4)에서 **테스트 회원 → 글 작성 → 테스트 운영자 → 운영 관리 → 이 언어 승인 → 공개 발행** 순서로 확인합니다. 댓글·신고와 숨김·복원·삭제, 수정 이력·발행 재시도도 같은 화면에서 사용할 수 있습니다. API 계약·권한·실패 처리와 업그레이드 방법은 [4단계 가이드](docs/editorial.md)에 정리했습니다.
 
@@ -64,10 +66,10 @@ npm.cmd run dev
 서버 실행 후 브라우저에서 `http://127.0.0.1:8787/api/health`를 엽니다.
 
 ```json
-{"status":"ok","stage":4}
+{"status":"ok","stage":5}
 ```
 
-이 응답은 두 DB와 인증·접수·게시물 검수·발행 테이블에 접근할 수 있음을 뜻합니다. 마이그레이션이 누락되거나 DB가 실패하면 503을 반환합니다. `/api/auth/config`와 `/api/intake/config`에서 기능별 설정 상태를 확인할 수 있습니다.
+이 응답은 두 DB와 인증·접수·출판·승인 자료·AI 사용량 테이블에 접근할 수 있음을 뜻합니다. 마이그레이션이 누락되거나 DB가 실패하면 503을 반환합니다. `/api/auth/config`, `/api/intake/config`, `/api/guide/config`에서 기능별 설정 상태를 확인할 수 있습니다.
 
 검증 명령은 다음과 같습니다.
 
@@ -75,6 +77,7 @@ npm.cmd run dev
 npm.cmd test
 npm.cmd run test:runtime
 npm.cmd run test:demo
+npm.cmd run test:guide
 npm.cmd run check
 ```
 
@@ -125,7 +128,7 @@ npx.cmd wrangler d1 migrations apply mli-ops --remote
 
 1. 실제 Google OAuth·Turnstile·정식 정책·운영자 설정과 로그인·상담·Contact·관리자 신청함 프런트엔드 연결
 2. 4단계 콘텐츠 운영의 실제 홈페이지 연동과 발행 작업 예약 실행
-3. 승인 자료 검색과 AI 연결, 사용량 차단, 백업·복원·보유 기간에 따른 파기
+3. 기관 승인 자료와 다국어 원고 등록, 운영 홈페이지·Workers AI 연결, 통합 검수와 백업·복구
 
 유료 AI, 자동 이메일, 대용량 첨부 기능은 기본 설정에서 꺼져 있으며 해당 호출 코드는 없습니다. 인증·접수 검증은 Google 공개 키와 Turnstile Siteverify를 사용합니다. 보유 기간과 공식 동의 문구는 운영자가 확정한 정책을 서버 설정과 프런트엔드에 연결해야 합니다.
 

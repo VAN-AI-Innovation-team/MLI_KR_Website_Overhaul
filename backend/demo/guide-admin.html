@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>AI 가이드 운영 테스트 | MLI Korea</title>
+  <link rel="stylesheet" href="/guide-preview.css">
+  <script type="module" src="/guide-admin.js"></script>
+</head>
+<body>
+  <header><div class="frame top"><a class="brand" href="/stage5">MLI<span>.</span></a>
+    <nav class="menu"><a href="/stage5">AI 가이드</a><a href="/stage4">콘텐츠 운영</a></nav>
+  </div></header>
+  <main class="frame">
+    <div class="lead"><p class="demo">로컬 운영 테스트</p><h1>AI 가이드 운영</h1></div>
+    <section class="surface">
+      <button id="admin-enter" class="primary" type="button">테스트 운영자로 입장</button>
+      <p id="admin-feedback" class="feedback" role="status" hidden></p>
+      <div id="admin-workspace" hidden>
+        <h2>자료 검수</h2>
+        <p id="admin-usage" class="muted"></p>
+        <div class="actions"><button id="new-card" type="button">새 자료</button>
+          <button id="retry-index" type="button">대기 중인 반영 다시 시도</button></div>
+        <div id="admin-cards" class="admin-list"></div>
+        <form id="admin-card-form" class="admin-grid">
+          <label class="wide">자료 제목<input name="title" maxlength="300" required></label>
+          <label>언어<select name="locale"></select></label>
+          <label>번역의 원본<select name="originalId"></select></label>
+          <fieldset id="admin-source" class="wide"><legend>원문 출처</legend>
+            <label>HTTPS 주소<input name="sourceUrl" type="url" maxlength="1800" required></label>
+            <label>발행 주체<input name="publisher" maxlength="200" required></label>
+            <label>원문 위치<input name="sourceLocator" maxlength="300" required placeholder="예: 4장 3절"></label>
+            <label>자료 유형<select name="sourceType"><option value="official">공식 자료</option><option value="cv">공식 이력</option>
+              <option value="paper">논문</option><option value="patent">공개 특허</option><option value="press">보도자료</option><option value="other">기타</option></select></label>
+          </fieldset>
+          <label class="wide">검수할 발췌문<textarea name="body" rows="5" maxlength="2400" required></textarea></label>
+          <label class="wide">인용 가능한 주장<textarea name="allowedClaims" rows="2" maxlength="600"></textarea></label>
+          <label class="wide">검색어<input name="keywords" maxlength="300"></label>
+          <label>유효기한 (UTC)<input name="validUntil" type="datetime-local"></label>
+          <div class="actions wide"><button class="primary" type="submit">초안 저장</button>
+            <button id="submit-card" type="button" hidden>검수 요청</button>
+            <button id="withdraw-card" type="button" hidden>공개 철회</button></div>
+        </form>
+        <form id="approve-card" class="admin-form" hidden>
+          <label>승인 기록<input name="approvalReference" maxlength="300" required></label>
+          <label class="check"><input name="rightsCleared" type="checkbox" required>출처와 사용 권리를 확인했습니다.</label>
+          <button class="primary" type="submit">승인하고 검색에 반영</button>
+        </form>
+        <details class="admin-form">
+          <summary>공개 경로 관리</summary>
+          <form id="admin-route-form" class="admin-grid">
+            <label>경로 종류<select name="key"></select></label><label>언어<select name="locale"></select></label>
+            <label>내부 경로<input name="path" maxlength="200" required></label><label>표시 이름<input name="label" maxlength="100" required></label>
+            <label class="wide">설명<input name="description" maxlength="350" required></label>
+            <label class="wide">추가 검색어 (쉼표로 구분)<input name="aliases" maxlength="350"></label>
+            <label class="check"><input type="checkbox" name="isActive">길찾기에서 안내</label>
+            <button class="primary" type="submit">경로 저장</button>
+          </form>
+        </details>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

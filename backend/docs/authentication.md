@@ -6,7 +6,7 @@
 
 | 메서드와 경로 | 처리 | 인증 |
 | --- | --- | --- |
-| GET `/api/health` | 두 DB와 현재 4단계 스키마 확인 | 공개 |
+| GET `/api/health` | 두 DB와 현재 5단계 스키마 확인 | 공개 |
 | GET `/api/auth/config` | 클라이언트 ID·정책 버전·지원 언어와 설정 상태 | 공개 |
 | POST `/api/auth/challenge` | 일회용 nonce·CSRF 토큰과 HttpOnly 로그인 쿠키 발급 | Origin |
 | POST `/api/auth/google` | Google 서명 검증·가입·정책 재동의·회원 세션 교체 | 로그인 쿠키·nonce·CSRF·Origin |
