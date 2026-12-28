@@ -1,12 +1,10 @@
-// 상단 메뉴 (기획 5-1).
+// 상단 메뉴 (기획 5-1). 이름은 src/i18n/messages 의 nav 에서 가져온다.
+// pages 는 현재 메뉴로 표시할 화면 이름이다.
 export const NAV_ITEMS = [
-  { label: "MLI 소개", href: "#about" },
-  { label: "이론·연구", href: "#theory" },
-  { label: "교육·상담", href: "#programs" },
-  { label: "자유게시판", href: "#community" },
-  { label: "뉴스룸", href: "#newsroom" },
-  { label: "Contact", href: "#contact" },
+  { key: "about", href: "#pages/about", pages: ["pages/about"] },
+  { key: "theory", href: "#theory", pages: ["materials"] },
+  { key: "programs", href: "#pages/programs", pages: ["pages/programs"] },
+  { key: "community", href: "#community", pages: ["community"] },
+  { key: "newsroom", href: "#newsroom", pages: ["notices", "press", "coverage", "insights", "research", "all"] },
+  { key: "contact", href: "#pages/contact", pages: ["pages/contact"] },
 ];
-
-export const CONSULTATION = { label: "상담 신청" };
-export const CHAT = { label: "AI 질문", href: "#chat" };

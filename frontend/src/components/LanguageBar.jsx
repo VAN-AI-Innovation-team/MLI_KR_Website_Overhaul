@@ -1,20 +1,21 @@
 import { useSite } from "../site/SiteProvider.jsx";
-import { LANGUAGES, DEFAULT_LANGUAGE } from "../i18n/languages.js";
+import { LANGUAGES } from "../i18n/languages.js";
+import { useText } from "../i18n/index.js";
 
 export default function LanguageBar({ language, onChange }) {
-  const selected = LANGUAGES.find((item) => item.code === language);
+  const { nav } = useText();
   const { member, admin, openAccount, authBusy } = useSite();
 
   return (
     <div className="language-bar">
       <div className="container">
-        <nav className="language-bar__inner" aria-label="언어 선택">
+        <nav className="language-bar__inner" aria-label={nav.languages}>
           <div className="session-links">
             <button type="button" disabled={authBusy} onClick={openAccount}>
-              {member ? member.user.nickname + " · 계정" : "로그인"}
+              {member ? member.user.nickname + " · " + nav.account : nav.login}
             </button>
-            {member && <a href="#mine">내 활동</a>}
-            {admin && <a href="#admin/dashboard">운영 관리</a>}
+            {member && <a href="#mine">{nav.activity}</a>}
+            {admin && <a href="#admin/dashboard">{nav.manage}</a>}
           </div>
           <ul className="language-bar__list">
             {LANGUAGES.map((item) => (
@@ -33,12 +34,6 @@ export default function LanguageBar({ language, onChange }) {
             ))}
           </ul>
         </nav>
-        {language !== DEFAULT_LANGUAGE && (
-          <p className="language-note" role="status">
-            가이드와 게시물의 선택 언어는 {selected.name}입니다.{" "}
-            <a href="#chat">{selected.name} 가이드 보기</a>
-          </p>
-        )}
       </div>
     </div>
   );

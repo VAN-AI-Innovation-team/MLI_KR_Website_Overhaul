@@ -1,31 +1,32 @@
 import { useInfoDialog } from "../InfoDialog.jsx";
+import { useText } from "../../i18n/index.js";
+import { HEADQUARTERS_CONTACT } from "../../data/sources.js";
+import { publicSite } from "../../site/publicSite.js";
+import ExternalLink from "../ExternalLink.jsx";
 
 export default function Contact() {
   const dialog = useInfoDialog();
+  const { contact } = useText();
 
   return (
     <section className="contact dark-section" id="contact" aria-labelledby="contact-title">
       <div className="wrap">
         <div className="section-kicker">
           <span>06 / START A CONVERSATION</span>
-          <span>함께 찾는 더 나은 방향</span>
+          <span>{contact.aside}</span>
         </div>
         <div className="contact-content">
           <h2 id="contact-title">
-            당신의 질문에서,
+            {contact.title[0]}
             <br />
-            <span className="serif">다음 가능성으로.</span>
+            <span className="serif">{contact.title[1]}</span>
           </h2>
           <div>
-            <p>
-              교육, 언론 취재, 연구 협업에 관한 문의를 남겨 주세요.
-            </p>
+            <p>{publicSite ? contact.textClosed : contact.text}</p>
             <button type="button" className="primary-button" onClick={() => dialog.open("inquiry")}>
-              Contact 문의 <span aria-hidden="true">↗</span>
+              {publicSite ? contact.buttonClosed : contact.button} <span aria-hidden="true">→</span>
             </button>
-            <a className="text-link" href="https://maxwellleadership.institute/contact/" target="_blank" rel="noopener noreferrer">
-              MLI 본부 문의 (외부 사이트) <span aria-hidden="true">↗</span>
-            </a>
+            <ExternalLink className="text-link" href={HEADQUARTERS_CONTACT}>{contact.headquarters}</ExternalLink>
           </div>
         </div>
       </div>

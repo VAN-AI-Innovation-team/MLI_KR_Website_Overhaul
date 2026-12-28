@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, write, useTask } from "./api.js";
 import { publicSite } from "./publicSite.js";
 import { go } from "./routes.js";
+import { useText } from "../i18n/index.js";
 import { ErrorLine, Languages, Modal } from "./ui.jsx";
 
 const Site = createContext(null);
@@ -9,8 +10,8 @@ export const useSite = () => useContext(Site);
 const guest = { member: null, admin: null };
 
 async function readSession() {
-  const member = await api("/api/me", { optional: true });
-  const admin = member && await api("/api/admin/session", { optional: true });
+  const member = await api("/api/me?optional=1", { optional: true });
+  const admin = member && await api("/api/admin/session?optional=1", { optional: true });
   return { member, admin: admin && admin.user.id === member?.user.id ? admin : null };
 }
 
@@ -26,15 +27,16 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
   const channel = useRef();
   const task = useTask();
   const { member, admin } = session;
+  const { account: text, nav } = useText();
 
   function notify(text) {
     clearTimeout(timer.current);
     setNotice(text);
     timer.current = setTimeout(() => setNotice(""), 4600);
   }
-  function refresh(text, result) {
+  function refresh(message, result) {
     setRevision(v => v + 1);
-    if (text) notify(result?.publication?.synchronized === false ? "저장했습니다. 공개 반영은 대기 중입니다." : text);
+    if (message) notify(result?.publication?.synchronized === false ? text.publishPending : message);
   }
   useEffect(() => {
     let alive = true;
@@ -86,13 +88,13 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
       ++serial.current;
       const next = await readSession();
       if (next.member?.user.id !== signedIn.user.id) {
-        throw new Error("로그인 상태를 확인할 수 없어요. 다시 시도해 주세요.");
+        throw new Error(text.sessionError);
       }
       setSession(next);
       setAccount(false);
       setWriting(account === "write");
       channel.current?.postMessage("updated");
-      refresh("로그인했습니다.");
+      refresh(text.loggedIn);
     });
   }
   function logout() {
@@ -103,7 +105,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
       setAccount(false);
       setWriting(false);
       channel.current?.postMessage("updated");
-      refresh("로그아웃했습니다.");
+      refresh(text.loggedOut);
     });
   }
   function verifyAdmin(event) {
@@ -130,7 +132,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
       channel.current?.postMessage("updated");
       changeLanguage(user.preferredLanguage);
       setAccount(false);
-      refresh("프로필을 저장했습니다.");
+      refresh(text.saved);
     });
   }
   function openAccount(intent) { task.clear(); setAccount(intent === "write" ? "write" : true); }
@@ -142,14 +144,14 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
   return <Site.Provider value={value}>
     {children}
     {notice && <div className="site-notice" role="status">{notice}</div>}
-    {account && <Modal title={member ? "내 계정" : "로그인"} close={closeAccount} busy={task.busy}>
-      {!ready ? <p>로그인 상태를 확인하고 있어요.</p> : <>
+    {account && <Modal title={member ? text.title : text.login} close={closeAccount} busy={task.busy}>
+      {!ready ? <p>{text.checking}</p> : <>
         {member && <form className="fields" key={member.user.id} onSubmit={updateProfile}>
-          <label>닉네임<input name="nickname" required maxLength="40" defaultValue={member.user.nickname} /></label>
-          <label>선호 언어<select name="preferredLanguage" defaultValue={member.user.preferredLanguage}><Languages /></select></label>
-          <div className="actions"><button disabled={task.busy} className="solid">프로필 저장</button>
-            <a href="#mine" onClick={closeAccount}>내 활동</a>
-            <button type="button" disabled={task.busy} onClick={logout}>로그아웃</button></div>
+          <label>{text.nickname}<input name="nickname" required maxLength="40" defaultValue={member.user.nickname} /></label>
+          <label>{text.language}<select name="preferredLanguage" defaultValue={member.user.preferredLanguage}><Languages /></select></label>
+          <div className="actions"><button disabled={task.busy} className="solid">{text.save}</button>
+            <a href="#mine" onClick={closeAccount}>{nav.activity}</a>
+            <button type="button" disabled={task.busy} onClick={logout}>{text.logout}</button></div>
         </form>}
         {!member && <LoginForm focusUsername />}
       </>}
@@ -160,28 +162,30 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
 
 function LoginForm({ focusUsername = false }) {
   const { login, authBusy } = useSite();
-  if (publicSite) return <p role="status">현재 로그인을 이용할 수 없습니다. 소개와 이론 자료, FAQ는 로그인 없이 보실 수 있어요.</p>;
+  const { account: text } = useText();
+  if (publicSite) return <p role="status">{text.closed}</p>;
   return <form className="fields sign-in" method="post" onSubmit={login} aria-busy={authBusy}>
-    <label>아이디
+    <label>{text.username}
       <input name="username" type="text" required maxLength={64} autoComplete="username" autoFocus={focusUsername}
         autoCapitalize="none" spellCheck={false} disabled={authBusy} />
     </label>
-    <label>비밀번호
+    <label>{text.password}
       <input name="password" type="password" required maxLength={128}
         autoComplete="current-password" disabled={authBusy} />
     </label>
-    <button type="submit" className="solid" disabled={authBusy}>{authBusy ? "로그인 중…" : "로그인"}</button>
+    <button type="submit" className="solid" disabled={authBusy}>{authBusy ? text.loggingIn : text.login}</button>
   </form>;
 }
 
 export function Gate({ adminOnly = false }) {
   const { ready, member, authBusy, authError, accountOpen, logout, verifyAdmin } = useSite();
-  if (!ready) return <p role="status">계정 확인 중…</p>;
+  const { account: text } = useText();
+  if (!ready) return <p role="status">{text.checkingShort}</p>;
   return <section className="panel gate">
-    <h2>{adminOnly ? "관리자 인증" : "회원 로그인"}</h2>
+    <h2>{adminOnly ? "관리자 인증" : text.gate}</h2>
     {!member && <>
-      <p className="quiet">{adminOnly ? "운영자 계정으로 로그인한 후 관리자 코드를 입력해 주세요."
-        : "로그인하면 내 글과 댓글을 확인할 수 있어요."}</p>
+      {!publicSite && <p className="quiet">{adminOnly ? "운영자 계정으로 로그인한 후 관리자 코드를 입력해 주세요."
+        : text.gateText}</p>}
       {!accountOpen && <LoginForm />}
     </>}
     {member && adminOnly && <>

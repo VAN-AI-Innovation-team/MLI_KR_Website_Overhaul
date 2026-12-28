@@ -1,5 +1,6 @@
 import { copy, previewPath, previewPaths } from "../../../backend/demo/guide-copy.js";
 import { GUIDE_MESSAGES, LOCALE_PATHS, normalize, ROUTE_TERMS } from "../../../backend/src/guide-locales.js";
+import { MESSAGES, currentText } from "../i18n/index.js";
 import { PERSPECTIVES } from "../data/perspectives.js";
 
 // The public build has no account, intake or database credentials.
@@ -24,9 +25,9 @@ export function publicRead(path, method, optional) {
     if (url.pathname === "/api/me" && optional) return null;
     if (url.pathname === "/api/knowledge") return { items: material, nextOffset: null };
     if (url.pathname === "/api/posts") return { items: [], nextOffset: null };
-    if (url.pathname.startsWith("/api/posts/")) throw new Error("현재 공개된 글을 찾을 수 없습니다.");
+    if (url.pathname.startsWith("/api/posts/")) throw new Error(currentText().errors.publicPost);
   }
-  throw new Error("지금은 공개된 자료만 열람할 수 있습니다.");
+  throw new Error(currentText().errors.publicOnly);
 }
 
 const extra = {
@@ -42,7 +43,8 @@ const topics = [/도덕성|정직|윤리/, /지혜|장기|단기/, /이해|갈�
 export function publicAnswer(question, language, intent) {
   const messages = GUIDE_MESSAGES[language];
   const [login, admin, about, programs] = extra[language];
-  const labels = { ...copy[language].pages, login, admin_entry: admin, about, programs };
+  const { notice } = MESSAGES[language];
+  const labels = { ...copy[language].pages, guide: notice.guide, login, admin_entry: admin, about, programs };
   const value = normalize(question);
   const links = [];
   const paragraphs = [];
@@ -60,10 +62,8 @@ export function publicAnswer(question, language, intent) {
   for (const key of Object.keys(labels)) {
     if (ROUTE_TERMS[key]?.some(term => value.includes(normalize(term)))) add(key);
   }
-  if (language === "ko" && /상담|예약|신청/.test(value)) {
-    add("consultation");
-    paragraphs.push("상담은 신청서를 접수하고 담당자와 일정을 조율한 뒤 확정돼요. 지금은 온라인 접수가 열려 있지 않습니다.");
-  }
+  if (language === "ko" && /상담|예약|신청/.test(value)) add("consultation");
+  if (links.some(link => link.label === labels.consultation)) paragraphs.push(notice.consultationClosed);
   if (intent !== "navigation") {
     const topic = topics.findIndex(re => re.test(value));
     if (topic >= 0 && language === "ko") {
@@ -72,7 +72,9 @@ export function publicAnswer(question, language, intent) {
       sources.push(card);
       add("theory");
     } else if (/lgt|sult|리더십|이론/u.test(value) || intent === "theory") {
-      if (language === "ko") { paragraphs.push(theory.quote); sources.push(theory); }
+      // The summary has no approved translation, so other languages point to the Korean card.
+      paragraphs.push(language === "ko" ? theory.quote : notice.koreanSource);
+      sources.push(theory);
       add("theory");
     }
   }

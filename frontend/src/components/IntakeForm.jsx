@@ -1,15 +1,30 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useSite } from "../site/SiteProvider.jsx";
 import { publicSite } from "../site/publicSite.js";
+import { useText } from "../i18n/index.js";
+import { HEADQUARTERS_CONTACT } from "../data/sources.js";
+import ExternalLink from "./ExternalLink.jsx";
 
-const categories = {
-  consultations: { individual: "개인 리더십 상담", organization: "조직·팀 프로그램", other: "기타 상담" },
-  inquiries: { general: "일반 문의", press: "언론·취재", research: "연구·자료", partnership: "협업·제휴", site_issue: "사이트 이용" },
-};
+function problem(field, invalid) {
+  if (field.type === "checkbox") return field.checked || !field.required ? "" : invalid.consent;
+  if (field.required && !field.value.trim()) return invalid.required;
+  if (field.validity.typeMismatch && field.type === "email") return invalid.email;
+  return field.validity.valid ? "" : invalid.other;
+}
+
+function Problem({ id, message }) {
+  return message ? <span className="field-error" id={id}>{message}</span> : null;
+}
 
 export default function IntakeForm({ kind, type, busy, onBusy, close }) {
-  const { language, refresh, changeLanguage } = useSite();
+  const { language, refresh } = useSite();
+  const { intake: text, common } = useText();
+  // The reply language starts from the page language but never changes the page itself.
+  const [replyLanguage, setReplyLanguage] = useState(language);
+  const [invalid, setInvalid] = useState({});
+  const prefix = useId();
+  const problemProps = name => ({ id: prefix + name, message: invalid[name] });
   const [category, setCategory] = useState(type);
   const consultation = kind === "consultations";
   const form = useRef(null);
@@ -18,14 +33,30 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   const [error, setError] = useState("");
 
   if (publicSite) return <div className="dialog-body">
-    <p className="dialog-callout" role="status">한국지부에서는 현재 {consultation ? "온라인 상담 신청을" : "온라인 문의를"} 받지 않습니다.</p>
-    <p>{consultation ? "상담은 신청 후 담당자와 일정을 조율해 확정됩니다." : "교육과 연구 협업에 관한 문의는 본부 연락처를 참고해 주세요."}</p>
-    <p><a href="https://maxwellleadership.institute/contact/" target="_blank" rel="noopener noreferrer">MLI 본부 문의 페이지 ↗</a></p>
+    <p className="dialog-callout" role="status">{consultation ? text.closedConsultation : text.closedInquiry}</p>
+    <p>{consultation ? text.closedConsultationText : text.closedInquiryText}</p>
+    <p><ExternalLink href={HEADQUARTERS_CONTACT}>{text.headquarters}</ExternalLink></p>
   </div>;
+
+  function described(name) {
+    return invalid[name] ? { "aria-invalid": true, "aria-describedby": prefix + name } : {};
+  }
 
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
+    const problems = {};
+    for (const field of form.current.elements) {
+      const message = field.name && problem(field, text.invalid);
+      if (message) problems[field.name] = message;
+    }
+    setInvalid(problems);
+    const first = Object.keys(problems)[0];
+    if (first) {
+      setError(text.invalid.summary);
+      form.current.elements.namedItem(first).focus();
+      return;
+    }
     const fields = new FormData(form.current);
     onBusy(true);
     setError("");
@@ -33,13 +64,13 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
       const settings = await fetch("/api/intake/config", { cache: "no-store", signal: AbortSignal.timeout(8000) });
       const config = await settings.json();
       if (!settings.ok || !config.configured || config.siteKey !== "isolated-local-site-key") {
-        setError("현재 접수할 수 없습니다. 잠시 후 다시 시도해 주세요.");
+        setError(text.errors.unavailable);
         return;
       }
       const body = {
         name: fields.get("name"),
         email: fields.get("email"),
-        preferredLanguage: language,
+        preferredLanguage: replyLanguage,
         consent: { privacy: fields.has("privacy"), privacyVersion: config.privacyVersion },
         turnstileToken: config.actions[kind] + ":" + crypto.randomUUID(),
       };
@@ -75,20 +106,20 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
         setReceipt(result.receiptNumber);
         refresh();
       } else if (result.error === "PREFERRED_TIME_IN_PAST") {
-        setError("희망 일시는 지금보다 이후로 선택해 주세요.");
+        setError(text.errors.past);
       } else if (result.error === "INVALID_PHONE") {
-        setError("연락처 형식을 확인해 주세요.");
+        setError(text.errors.phone);
       } else if (response.status === 429) {
-        setError("접수가 많아 잠시 후 다시 시도해 주세요.");
+        setError(text.errors.busy);
       } else if (response.status === 503) {
-        setError("접수가 완료되지 않았습니다. 신규 접수를 일시 중단했습니다. 잠시 후 같은 내용으로 다시 시도해 주세요.");
+        setError(text.errors.paused);
       } else if (response.status === 400) {
-        setError("이름과 이메일, 내용을 확인해 주세요.");
+        setError(text.errors.fields);
       } else {
-        setError("접수 여부를 확인할 수 없습니다. 같은 내용으로 다시 시도해 주세요.");
+        setError(text.errors.unknown);
       }
     } catch {
-      setError("서버 응답을 확인할 수 없습니다. 같은 내용으로 다시 시도해 주세요.");
+      setError(text.errors.network);
     } finally {
       onBusy(false);
     }
@@ -97,57 +128,62 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   if (receipt) {
     return (
       <div className="site-receipt" role="status">
-        <p>{consultation ? "상담 신청을 접수했습니다. 일정은 운영자가 확인한 후 확정됩니다." : "문의를 접수했습니다."}</p>
-        <strong>접수번호 {receipt}</strong>
-        <button className="button button--primary" type="button" onClick={close}>확인</button>
+        <p>{consultation ? text.receivedConsultation : text.receivedInquiry}</p>
+        <strong>{text.receipt} {receipt}</strong>
+        <button className="button button--primary" type="button" onClick={close}>{common.confirm}</button>
       </div>
     );
   }
 
   return (
-    <form ref={form} className="site-intake" onSubmit={submit} onInput={() => { attempt.current = null; }}>
+    <form ref={form} className="site-intake" noValidate onSubmit={submit} onInput={event => {
+      attempt.current = null;
+      const { name } = event.target;
+      if (invalid[name]) setInvalid(({ [name]: _, ...rest }) => rest);
+    }}>
       <fieldset disabled={busy}>
         <div className="intake-person">
-          <label>이름<input name="name" maxLength={100} autoComplete="off" required /></label>
-          <label>이메일<input name="email" type="email" maxLength={254} autoComplete="off" required /></label>
+          <label>{text.name}<input name="name" maxLength={100} autoComplete="name" required {...described("name")} /><Problem {...problemProps("name")} /></label>
+          <label>{text.email}<input name="email" type="email" maxLength={254} autoComplete="email" required {...described("email")} /><Problem {...problemProps("email")} /></label>
         </div>
-        <label>{consultation ? "상담 유형" : "문의 유형"}
+        <label>{consultation ? text.consultationType : text.inquiryType}
           <select name="type" value={category} onChange={e => setCategory(e.target.value)}>
-            {Object.entries(categories[kind]).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
+            {Object.entries(consultation ? text.consultationTypes : text.inquiryTypes).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
           </select>
         </label>
-        <label>회신 언어<select value={language} onChange={event => changeLanguage(event.target.value)}>
+        <label>{text.replyLanguage}<select value={replyLanguage} onChange={event => setReplyLanguage(event.target.value)}>
           {LANGUAGES.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
         </select></label>
-        <label>{consultation ? "관심 주제와 상황" : "문의 내용"}
-          <textarea name="message" rows="3" maxLength={5000} required />
+        <label>{consultation ? text.topic : text.message}
+          <textarea name="message" rows="4" maxLength={5000} required {...described("message")} />
+          <Problem {...problemProps("message")} />
         </label>
-        <p className="intake-tip">건강·금융 정보나 다른 사람의 개인정보는 적지 마세요.</p>
+        <p className="intake-tip">{text.tip}</p>
         {consultation && <>
           <div className="intake-person intake-dates">
-            <label>희망 일정 1순위<input name="preferredTime1" type="datetime-local" /></label>
-            <label>희망 일정 2순위<input name="preferredTime2" type="datetime-local" /></label>
+            <label>{text.time1}<input name="preferredTime1" type="datetime-local" /></label>
+            <label>{text.time2}<input name="preferredTime2" type="datetime-local" /></label>
           </div>
-          <p className="intake-tip">희망 일정은 선택 사항입니다. 한국시간(Asia/Seoul)으로 입력해 주세요. 접수 후 협의하여 일정을 확정합니다.</p>
+          <p className="intake-tip">{text.timeTip}</p>
           {category === "organization" && <>
             <div className="intake-person">
-              <label>소속 (선택)<input name="organization" maxLength="200" autoComplete="off" /></label>
-              <label>직무 (선택)<input name="jobTitle" maxLength="100" autoComplete="off" /></label>
+              <label>{text.organization}<input name="organization" maxLength="200" autoComplete="off" /></label>
+              <label>{text.jobTitle}<input name="jobTitle" maxLength="100" autoComplete="off" /></label>
             </div>
-            <label>연락처 (선택)<input type="tel" name="phone" maxLength="40" autoComplete="off" /></label>
+            <label>{text.phone}<input type="tel" name="phone" maxLength="40" autoComplete="off" /></label>
           </>}
         </>}
         <label className="intake-privacy">
-          <input type="checkbox" name="privacy" required />
-          (필수) 접수와 회신을 위해 이름·이메일·유형·내용·회신 언어와 입력한 선택 항목을 서버 종료 시까지 저장하는 데 동의합니다. 거부하면 접수할 수 없습니다.
+          <input type="checkbox" name="privacy" required {...described("privacy")} />
+          <span>{text.privacy} <Problem {...problemProps("privacy")} /></span>
         </label>
         {consultation && <label className="intake-privacy">
           <input type="checkbox" name="marketing" />
-          (선택) 이메일로 MLI 소식을 받는 데 동의합니다.
+          {text.marketing}
         </label>}
         {error && <p role="alert">{error}</p>}
         <button type="submit" className="button button--primary">
-          {busy ? "접수 중…" : consultation ? "상담 신청 접수하기" : "문의 접수하기"}
+          {busy ? text.submitting : consultation ? text.submitConsultation : text.submitInquiry}
         </button>
       </fieldset>
     </form>

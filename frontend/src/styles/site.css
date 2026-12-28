@@ -163,7 +163,7 @@ dialog.sheet h2 { margin-top: .45rem; }
 @media (min-width: 880px) {
   .site-ui .split { grid-template-columns: minmax(0,2fr) minmax(0,3fr); }
 }
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
   .site-notice { bottom: calc(var(--bottom-bar-height) + 1rem); }
   .site-ui .scroll-list { max-height: 34svh; }
   .workspace { padding-block: 1.7rem 3rem; }

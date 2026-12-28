@@ -1,15 +1,14 @@
 import { previewPaths, previewPrefixes } from "../../../backend/demo/guide-copy.js";
 
 export const boardTypes = { community: "community", notices: "notice", press: "press", coverage: "coverage", insights: "insight", research: "research", all: "" };
-export const boardLabels = { community: "자유게시판", notices: "공지사항", press: "보도자료", coverage: "언론보도", insights: "인사이트", research: "연구자료", all: "전체 글" };
 
 export const boardFor = (type) => Object.keys(boardTypes).find(key => boardTypes[key] === type) ?? "all";
 export const isId = (value) => /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value ?? "");
 
 const aliases = { "admin-entry": "admin/entry", admin: "admin/dashboard", "admin/contacts": "admin/inquiries",
   me: "mine/posts", "me/comments": "mine/comments", "me/posts": "mine/posts", "me/profile": "mine/profile",
-  login: "login", about: "about", "kenneth-maxwell-nance": "profile", programs: "programs", newsroom: "newsroom",
-  faq: "faq", theory: "materials", consultation: "consultation", contact: "inquiry" };
+  login: "login", about: "pages/about", "kenneth-maxwell-nance": "profile", programs: "pages/programs", newsroom: "newsroom",
+  faq: "faq", theory: "materials", consultation: "consultation", contact: "pages/contact" };
 const management = ["dashboard","consultations","inquiries","posts","comments","reports","publications","routes",
   "knowledge","audit-events","editorial-audit-events","notices","press","community"];
 const queues = ["today","new","unprocessed","waiting","proposed","confirmed"];
@@ -37,7 +36,7 @@ export function sitePage(pathname) {
 }
 
 export function publicPath(hash, language) {
-  const slug = hash === "mine" ? "me/posts" : hash.replace(/^mine\//, "me/").replace(/^admin\/inquiries/, "admin/contacts")
+  const slug = hash === "mine" ? "me/posts" : hash.replace(/^mine\//, "me/").replace(/^pages\//, "").replace(/^admin\/inquiries/, "admin/contacts")
     .replace(/^admin\/entry$/, "admin-entry").replace(/^admin\/dashboard$/, "admin").replace(/^materials$/, "theory");
   if (!sitePage("/" + slug)) return null;
   return (slug === "admin" || slug.startsWith("admin/") ? "/" : "/" + previewPrefixes[language] + "/") + slug;
@@ -55,7 +54,7 @@ export function guideTarget(path) {
   const key = parts[0] || "guide";
   if (!Object.hasOwn(previewPaths, key) && !["login","admin-entry","about","research","programs"].includes(key)) return null;
   const post = new URLSearchParams(query).get("post");
-  const page = { guide: "chat", "admin-entry": "admin/entry", theory: "materials", consultation: "consultation", contact: "inquiry" }[key] ?? key;
+  const page = { guide: "chat", "admin-entry": "admin/entry", theory: "materials", about: "pages/about", programs: "pages/programs", contact: "pages/contact" }[key] ?? key;
   return { language, page, hash: page + (Object.hasOwn(boardTypes, page) && isId(post) ? "/" + post : "") };
 }
 
