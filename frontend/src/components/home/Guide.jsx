@@ -3,6 +3,7 @@ import { copy } from "../../../../backend/demo/guide-copy.js";
 import { consumeEvents } from "../../../../backend/demo/guide-stream.js";
 import { useInfoDialog } from "../InfoDialog.jsx";
 import { guideTarget } from "../../site/routes.js";
+import { publicAnswer, publicSite } from "../../site/publicSite.js";
 import { useSite } from "../../site/SiteProvider.jsx";
 import Intro from "./Intro.jsx";
 
@@ -107,6 +108,11 @@ export default function Guide({ question, onQuestion, language, autoPlay }) {
     update({});
     onQuestion("");
     try {
+      if (publicSite) {
+        update(publicAnswer(prompt, language, intent));
+        requestAnimationFrame(() => results.current?.scrollIntoView({ block: "nearest" }));
+        return;
+      }
       const response = await fetch("/api/guide/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
@@ -158,7 +164,10 @@ export default function Guide({ question, onQuestion, language, autoPlay }) {
         <div className="guide-examples">
           {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => choose(prompt)}>{prompt}</button>)}
         </div>
-        <p className="guide-context">MLI AI {language === "ko" ? "가이드 · 승인된 자료를 바탕으로 안내합니다. Nance 본인의 답변이 아닙니다." : "Guide"}<br/>{words.privacy}</p>
+        <p className="guide-context">{publicSite
+          ? (language === "ko" ? "MLI 자료 가이드 · 질문에 맞는 공개 자료와 메뉴를 찾아드려요." : "MLI · " + words.searchOnly)
+          : (language === "ko" ? "MLI AI 가이드 · 승인된 자료를 바탕으로 안내합니다. Nance 본인의 답변이 아닙니다." : "MLI AI Guide")}
+          <br/>{words.privacy}</p>
         {answers.length > 0 && (
           <div className="guide-results" ref={results}>
             <div aria-live="polite" aria-busy={Boolean(waiting)}>

@@ -16,3 +16,4 @@ member-v1.json
 operator.txt
 operator-login.txt
 .omc/
+.vercel/

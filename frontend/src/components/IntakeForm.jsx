@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useSite } from "../site/SiteProvider.jsx";
+import { publicSite } from "../site/publicSite.js";
 
 const categories = {
   consultations: { individual: "개인 리더십 상담", organization: "조직·팀 프로그램", other: "기타 상담" },
@@ -15,6 +16,12 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   const attempt = useRef(null);
   const [receipt, setReceipt] = useState("");
   const [error, setError] = useState("");
+
+  if (publicSite) return <div className="dialog-body">
+    <p className="dialog-callout" role="status">한국지부에서는 현재 {consultation ? "온라인 상담 신청을" : "온라인 문의를"} 받지 않습니다.</p>
+    <p>{consultation ? "상담은 신청 후 담당자와 일정을 조율해 확정됩니다." : "교육과 연구 협업에 관한 문의는 본부 연락처를 참고해 주세요."}</p>
+    <p><a href="https://maxwellleadership.institute/contact/" target="_blank" rel="noopener noreferrer">MLI 본부 문의 페이지 ↗</a></p>
+  </div>;
 
   async function submit(event) {
     event.preventDefault();

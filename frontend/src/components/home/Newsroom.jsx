@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { api } from "../../site/api.js";
 
 const BOARDS = [
   {
@@ -35,9 +36,7 @@ function BoardPreview({ board, language, revision }) {
       if (event && !event.persisted) return;
       const query = new URLSearchParams({ boardType: board.type, locale: language, limit: "1" });
       try {
-        const response = await fetch("/api/posts?" + query, { signal: controller.signal, cache: "no-store" });
-        if (!response.ok) throw new Error();
-        const { items } = await response.json();
+        const { items } = await api("/api/posts?" + query, { signal: controller.signal });
         const item = items[0];
         setPreview(item ? (item.isFallback ? "원문 · " : "") + item.title : "아직 공개된 글이 없습니다.");
       } catch {

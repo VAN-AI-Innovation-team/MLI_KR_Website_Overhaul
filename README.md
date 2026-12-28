@@ -1,5 +1,15 @@
 # MLI 한국지부 홈페이지
 
+## 공개 홈페이지
+
+[홈페이지](https://mli-korea-van.vercel.app/) · [자료 가이드](https://mli-korea-van.vercel.app/ko) · [이론 자료](https://mli-korea-van.vercel.app/ko/theory) · [FAQ](https://mli-korea-van.vercel.app/ko/faq)
+
+Vercel에는 공개 자료와 메뉴 안내 화면만 배포했습니다. 질문은 브라우저에서 처리합니다. 서버에 질문이나 연락처를 전송하지 않습니다. Google 로그인, 상담·문의 저장, 회원 글쓰기, 관리자 처리 및 생성형 AI는 운영 서버 연결 전까지 공개판에서 사용할 수 없습니다. 아래의 회원·관리자 검증 순서는 PC에서 실행한 통합 서버 기준입니다.
+
+공개판 빌드는 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 배포 대상은 `frontend/dist/mli-korea-van/`입니다. 하위 페이지 주소와 보안 헤더 설정은 `frontend/vercel.static.json`에서 복사됩니다. 현재 Git 푸시와 Vercel 배포는 별도입니다.
+
+## 통합 서버
+
 회원 로그인, 상담·문의 접수, 게시판 검수와 발행, 다국어 가이드를 한 사이트에서 확인할 수 있습니다. React 화면과 Cloudflare Workers 백엔드가 같은 주소에서 동작합니다.
 
 팀이 만든 [React 화면](frontend/)과 [1~5단계 백엔드](backend/)를 연결했습니다. 기획안 VAN-PL-2026-2-4를 기준으로 작업했습니다. 공개 사용권 확인이 필요한 프로필 사진은 제외했습니다.

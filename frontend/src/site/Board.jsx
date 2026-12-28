@@ -2,6 +2,7 @@ import Moderation from "./Moderation.jsx";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useState } from "react";
 import { useSite, Gate } from "./SiteProvider.jsx";
+import { publicSite } from "./publicSite.js";
 import { api, useData, useTask, write } from "./api.js";
 import { boardTypes, boardLabels, boardFor, go } from "./routes.js";
 import { Badge, Confirm, ErrorLine, Languages, Loaded, Modal, Pager, Tabs, labels, when } from "./ui.jsx";
@@ -215,7 +216,7 @@ export function Board({ tab, postId, commentId }) {
         <input name="search" type="search" placeholder="게시글 검색" aria-label="게시글 검색" maxLength="100" defaultValue={search} />
         <button>검색</button>
       </form>
-      {(tab === "community" || tab === "all") && <button className="solid" onClick={() => member ? setWriting(true) : openAccount("write")}>
+      {!publicSite && (tab === "community" || tab === "all") && <button className="solid" onClick={() => member ? setWriting(true) : openAccount("write")}>
         {member ? "나의 이야기 쓰기" : "로그인하고 글쓰기"}
       </button>}
     </div>

@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:public": "vite build --mode public-site --outDir dist/mli-korea-van && node -e \"require('node:fs').copyFileSync('vercel.static.json','dist/mli-korea-van/vercel.json')\"",
     "preview": "vite preview"
   },
   "dependencies": {

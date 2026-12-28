@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, write, useTask } from "./api.js";
+import { publicSite } from "./publicSite.js";
 import { go } from "./routes.js";
 import { ErrorLine, Languages, Modal } from "./ui.jsx";
 
@@ -72,6 +73,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
 
   function login(event) {
     event.preventDefault();
+    if (publicSite) return;
     const fields = event.currentTarget.elements;
     const username = fields.namedItem("username").value;
     const password = fields.namedItem("password").value;
@@ -158,6 +160,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
 
 function LoginForm({ focusUsername = false }) {
   const { login, authBusy } = useSite();
+  if (publicSite) return <p role="status">현재 로그인을 이용할 수 없습니다. 소개와 이론 자료, FAQ는 로그인 없이 보실 수 있어요.</p>;
   return <form className="fields sign-in" method="post" onSubmit={login} aria-busy={authBusy}>
     <label>아이디
       <input name="username" type="text" required maxLength={64} autoComplete="username" autoFocus={focusUsername}

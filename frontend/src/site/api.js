@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { publicRead, publicSite } from "./publicSite.js";
 
 const errors = {
   INVALID_LOGIN: "아이디 또는 비밀번호를 확인해 주세요.",
@@ -30,6 +31,7 @@ const errors = {
 };
 
 export async function api(path, { method = "GET", body, csrf, key, signal, optional = false } = {}) {
+  if (publicSite) return publicRead(path, method, optional);
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (csrf) headers["X-CSRF-Token"] = csrf;
