@@ -2,13 +2,31 @@
 
 ## 공개 홈페이지
 
-[홈페이지](https://mli-korea-van.vercel.app/) · [자료 가이드](https://mli-korea-van.vercel.app/ko) · [이론 자료](https://mli-korea-van.vercel.app/ko/theory) · [FAQ](https://mli-korea-van.vercel.app/ko/faq)
+[홈페이지](https://mli-korea-van-team.vercel.app/) · [자료 가이드](https://mli-korea-van-team.vercel.app/ko) · [이론 자료](https://mli-korea-van-team.vercel.app/ko/theory) · [FAQ](https://mli-korea-van-team.vercel.app/ko/faq)
+
+이전 주소인 `mli-korea-van.vercel.app`은 다른 Vercel 계정의 사이트입니다. 이 저장소의 최신 내용은 위 주소에서 확인하세요.
 
 Vercel에는 공개 자료와 메뉴 안내 화면만 배포했습니다. 질문은 브라우저에서 처리합니다. 서버에 질문이나 연락처를 전송하지 않습니다. Google 로그인, 상담·문의 저장, 회원 글쓰기, 관리자 처리 및 생성형 AI는 운영 서버 연결 전까지 공개판에서 사용할 수 없습니다. 아래의 회원·관리자 검증 순서는 PC에서 실행한 통합 서버 기준입니다.
 
 공개판에서는 모든 화면 위쪽에 이용할 수 없는 기능을 안내합니다. macOS와 Linux에서 공개판을 미리 보려면 `npm --prefix frontend run preview:public`을 실행하고 [미리보기](http://127.0.0.1:8794/)를 엽니다.
 
-공개판 빌드는 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 배포 대상은 `frontend/dist/mli-korea-van/`입니다. 하위 페이지 주소와 보안 헤더 설정은 `frontend/vercel.static.json`에서 복사됩니다. 현재 Git 푸시와 Vercel 배포는 별도입니다.
+공개판 빌드는 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 배포 대상은 `frontend/dist/mli-korea-van/`입니다. 하위 페이지 주소와 보안 헤더 설정은 `frontend/vercel.json`에서 복사됩니다. 현재는 이 폴더를 직접 배포하며, Git 푸시만으로는 사이트가 바뀌지 않습니다.
+
+### Vercel 자동 배포 준비
+
+Vercel 프로젝트를 이 GitHub 저장소에 연결하면 `main`에 병합될 때 공개판을 빌드하도록 `frontend/vercel.json`을 준비했습니다. 프로젝트는 아직 연결하지 않았습니다. 연결할 때 다음 값을 사용합니다.
+
+| 설정 | 값 |
+| --- | --- |
+| Root Directory | `frontend` |
+| Include files outside the root directory in the Build Step | 켜기 (화면이 `backend/demo/`의 문안을 함께 사용합니다) |
+| Framework Preset | Other |
+| Install Command · Build Command · Output Directory | 덮어쓰지 않음 (`vercel.json`의 `npm ci`, `npm run build:vercel`, `dist/mli-korea-van` 사용) |
+| Node.js Version | 24.x |
+| Production Branch | `main` |
+| Environment Variables | 없음 |
+
+없는 주소는 상태 코드 404와 함께 안내 화면을 보여 줍니다. 새 페이지 주소를 추가할 때는 `frontend/src/site/routes.js`와 `frontend/vercel.json`의 `rewrites`를 함께 고치고 `npm --prefix frontend test`로 확인합니다. `preview:public` 미리보기는 같은 화면을 보여 주지만 상태 코드는 200입니다.
 
 ## 통합 서버
 

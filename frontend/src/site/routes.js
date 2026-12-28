@@ -11,6 +11,9 @@ const aliases = { "admin-entry": "admin/entry", admin: "admin/dashboard", "admin
   faq: "faq", theory: "materials", consultation: "consultation", contact: "pages/contact" };
 const management = ["dashboard","consultations","inquiries","posts","comments","reports","publications","routes",
   "knowledge","audit-events","editorial-audit-events","notices","press","community"];
+// Bookmarks from the old demos. normalizeLocation maps them to current pages.
+const legacy = ["/stage3", "/stage4", "/stage5", "/stage5/admin"];
+export const NOT_FOUND = "not-found";
 const queues = ["today","new","unprocessed","waiting","proposed","confirmed"];
 function splitPath(path) {
   const parts = path.split("/").filter(Boolean);
@@ -62,10 +65,13 @@ export function guideTarget(path) {
 export function normalizeLocation(url) {
   const path = url.pathname.replace(/\/+$/, "");
   const fragment = url.hash.slice(1);
+  const known = !path || path === "/index.html" || legacy.includes(path) || Boolean(sitePage(path));
   const target = guideTarget(url.pathname + url.search);
   const requested = url.searchParams.get("locale");
   const language = splitPath(path).language ?? (Object.hasOwn(previewPrefixes, requested) ? requested : null);
   let page = fragment || (path && (target?.hash ?? sitePage(path))) || "";
+  // A link inside the not-found page adds a fragment, which then wins over the path.
+  if (!fragment && !known) return { language, modal: null, hash: NOT_FOUND };
   if (page === "login") {
     const next = url.searchParams.get("next");
     const dest = next && sitePage(next);

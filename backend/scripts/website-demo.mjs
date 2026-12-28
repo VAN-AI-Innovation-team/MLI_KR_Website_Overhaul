@@ -14,6 +14,7 @@ import { previewPath, previewPaths, previewPrefixes } from '../demo/guide-copy.j
 const build = new URL('../../frontend/dist/site/', import.meta.url);
 const html = 'text/html; charset=utf-8';
 const siteFiles = new Map();
+const reserved = /^\/(?:api|assets|demo)(?:\/|$)/;
 const shell = [new URL('index.html', build), html];
 // Bookmarks from the old demos and paths returned by the guide all enter React.
 function addPage(path) {
@@ -37,7 +38,11 @@ const types = new Map([
 const assets = {
   has(path) { return siteFiles.has(path) || Boolean(sitePage(path)); },
   async get(path) {
-    if (!path.startsWith('/assets/')) return this.has(path) ? shell : undefined;
+    if (!path.startsWith('/assets/')) {
+      if (this.has(path)) return shell;
+      // React shows the not-found page. The status still says 404, as on the public host.
+      return reserved.test(path) ? undefined : [...shell, 404];
+    }
     let name;
     try { name = decodeURIComponent(path.slice('/assets/'.length)); }
     catch { return; }

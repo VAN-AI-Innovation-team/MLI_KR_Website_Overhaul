@@ -1,0 +1,61 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "npm ci",
+  "buildCommand": "npm run build:vercel",
+  "outputDirectory": "dist/mli-korea-van",
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)?/:page(about|programs|contact|consultation|faq|theory|newsroom|kenneth-maxwell-nance|login|admin-entry|admin|me)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)?/:board(community|notices|press|coverage|insights|research|all)/:post([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?/:comment([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)?/me/:tab(posts|comments|profile)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)?/admin/:area(dashboard|consultations|inquiries|contacts|posts|comments|reports|publications|routes|knowledge|audit-events|editorial-audit-events|notices|press|community)/:item([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|today|new|unprocessed|waiting|proposed|confirmed)?",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/:old(stage3|stage4|stage5|stage5/admin)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        }
+      ]
+    }
+  ]
+}

@@ -236,10 +236,10 @@ export async function startDemoServer({
         const file = siteFiles ? await siteFiles.get(url.pathname)
           : Object.hasOwn(FILES, url.pathname) ? FILES[url.pathname] : undefined;
         if (file) {
-          const [name, mimeType] = file;
+          const [name, mimeType, status = 200] = file;
           const path = name instanceof URL ? name : new URL(`../demo/${name}`, import.meta.url);
           const content = request.method === 'HEAD' ? undefined : await readFile(path);
-          response.writeHead(200, { 'Content-Type': mimeType });
+          response.writeHead(status, { 'Content-Type': mimeType });
           return response.end(content);
         }
         const page = siteFiles ? null : renderGuidePage(url.pathname, origin);

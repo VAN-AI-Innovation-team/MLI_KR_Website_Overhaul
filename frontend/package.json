@@ -9,7 +9,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:public": "vite build --mode public-site --outDir dist/mli-korea-van && node -e \"require('node:fs').copyFileSync('vercel.static.json','dist/mli-korea-van/vercel.json')\"",
+    "build:vercel": "vite build --mode public-site --outDir dist/mli-korea-van && node scripts/public-files.mjs",
+    "build:public": "npm run build:vercel && node scripts/public-files.mjs --with-config",
     "preview": "vite preview",
     "preview:public": "npm run build:public && vite preview --mode public-site --outDir dist/mli-korea-van --host 127.0.0.1 --port 8794 --strictPort",
     "test": "node --test",

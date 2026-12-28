@@ -7,6 +7,11 @@ export default {
     remove: "削除", reallyRemove: "本当に削除", pending: "確認中", newWindow: "新しいウィンドウ",
     original: "韓国語の原文です。翻訳は承認待ちです。",
   },
+  notFound: {
+    title: "ページが見つかりません",
+    lead: "アドレスが間違っているか、ページが存在しません。アドレスを確認するか、下からページを選んでください。",
+    home: "ホームへ",
+  },
   nav: {
     label: "メインメニュー", menu: "メニュー", about: "MLI について", theory: "理論・研究", programs: "教育・相談",
     community: "コミュニティ", newsroom: "ニュース", contact: "お問い合わせ", consultation: "相談を申し込む",
