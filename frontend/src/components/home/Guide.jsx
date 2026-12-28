@@ -5,6 +5,7 @@ import { useInfoDialog } from "../InfoDialog.jsx";
 import { guideTarget } from "../../site/routes.js";
 import { publicAnswer, publicSite } from "../../site/publicSite.js";
 import { useSite } from "../../site/SiteProvider.jsx";
+import { useText } from "../../i18n/index.js";
 import Intro from "./Intro.jsx";
 
 const modes = ["auto", "reflection", "theory", "navigation"];
@@ -28,7 +29,7 @@ function GuideLink({ link }) {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     if (target.language) changeLanguage(target.language);
     if (target.page === "login" && !mine) { event.preventDefault(); openAccount(); return; }
-    if (target.page === "consultation" || target.page === "inquiry") {
+    if (target.page === "consultation") {
       event.preventDefault();
       dialog.open(target.page);
     }
@@ -72,6 +73,7 @@ function Result({ result }) {
 
 export default function Guide({ question, onQuestion, language, autoPlay }) {
   const words = copy[language];
+  const { notice } = useText();
   const dialog = useInfoDialog();
   const [intent, setIntent] = useState("auto");
   const names = controls[language];
@@ -164,9 +166,7 @@ export default function Guide({ question, onQuestion, language, autoPlay }) {
         <div className="guide-examples">
           {prompts.map((prompt) => <button type="button" key={prompt} onClick={() => choose(prompt)}>{prompt}</button>)}
         </div>
-        <p className="guide-context">{publicSite
-          ? (language === "ko" ? "MLI 자료 가이드 · 질문에 맞는 공개 자료와 메뉴를 찾아드려요." : "MLI · " + words.searchOnly)
-          : (language === "ko" ? "MLI AI 가이드 · 승인된 자료를 바탕으로 안내합니다. Nance 본인의 답변이 아닙니다." : "MLI AI Guide")}
+        <p className="guide-context">{publicSite ? notice.guideContext : notice.guideContextLocal}
           <br/>{words.privacy}</p>
         {answers.length > 0 && (
           <div className="guide-results" ref={results}>

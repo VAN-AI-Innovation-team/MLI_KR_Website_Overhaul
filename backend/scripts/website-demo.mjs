@@ -1,4 +1,5 @@
-import { lstat, mkdtemp, writeFile, unlink, rmdir } from 'node:fs/promises';
+import { rmSync } from 'node:fs';
+import { lstat, mkdtemp, writeFile } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
@@ -109,11 +110,13 @@ async function runPreview(port, reuse) {
   await writeFile(file, adminCode, { mode: 0o600, flag: 'wx' });
   console.log('Operator password file (only for this run)', passwordFile);
   console.log('Local operator code file (only for this run)', file);
+  // On macOS and Linux Ctrl+C reaches the Worker runtime too and can end this process
+  // before close() finishes. Remove the credentials first, and again on any exit.
+  const forget = () => rmSync(folder, { recursive: true, force: true });
+  process.once('exit', forget);
   async function close() {
+    forget();
     await site.close();
-    await unlink(passwordFile);
-    await unlink(file);
-    await rmdir(folder);
   }
   console.log(`MLI React + Worker + temporary D1 · ${site.origin}/`);
   process.once('SIGINT', close);
@@ -125,8 +128,9 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
   const port = Number(process.argv[2] ?? 8793);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid preview port');
   const origin = await runPreview(port, process.argv.includes('--reuse'));
-  if (process.platform === 'win32' && process.argv.includes('--open')) {
-    execFile('explorer.exe', [origin + '/'], { windowsHide: true },
+  if (process.argv.includes('--open')) {
+    const opener = { win32: 'explorer.exe', darwin: 'open' }[process.platform] ?? 'xdg-open';
+    execFile(opener, [origin + '/'], { windowsHide: true },
       error => { if (error) console.log('Open in your browser: ' + origin); });
   }
 }

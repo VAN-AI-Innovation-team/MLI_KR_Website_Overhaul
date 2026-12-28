@@ -11,6 +11,7 @@
 | POST `/api/auth/challenge` | 일회용 nonce·CSRF 토큰과 HttpOnly 로그인 쿠키 발급 | Origin |
 | POST `/api/auth/google` | Google 서명 검증·가입·정책 재동의·회원 세션 교체 | 로그인 쿠키·nonce·CSRF·Origin |
 | GET `/api/me` | 본인 프로필·CSRF 토큰·세션 만료시각 | 회원 세션 |
+| GET `/api/me?optional=1`, `/api/admin/session?optional=1` | 세션이 있으면 같은 응답, 없으면 200과 `null`. 화면을 열 때 로그인 여부만 확인하는 용도 | 없음 |
 | PATCH `/api/me` | 본인 닉네임·선호 언어 수정 | 회원 세션·CSRF·Origin |
 | GET `/api/me/posts` | 본인 게시물 목록 | 회원 세션 |
 | GET `/api/me/comments` | 본인 댓글 목록 | 회원 세션 |

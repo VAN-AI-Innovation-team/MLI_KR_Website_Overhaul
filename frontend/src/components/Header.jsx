@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { NAV_ITEMS, CONSULTATION } from "../data/navigation.js";
+import { NAV_ITEMS } from "../data/navigation.js";
+import { useText } from "../i18n/index.js";
 import { useInfoDialog } from "./InfoDialog.jsx";
 
 // 상단 메뉴 (기획 5-1). 좁은 화면에서는 메뉴 버튼으로 연다.
-export default function Header() {
+export default function Header({ page = "" }) {
+  const { nav, site } = useText();
+  const board = page.split("/")[0];
   const [open, setOpen] = useState(false);
   const dialog = useInfoDialog();
   const toggleRef = useRef(null);
@@ -30,7 +33,7 @@ export default function Header() {
 
   // 화면이 넓어지면 열린 상태를 정리한다
   useEffect(() => {
-    const query = window.matchMedia("(min-width: 901px)");
+    const query = window.matchMedia("(min-width: 1101px)");
     const onChange = () => {
       if (query.matches) setOpen(false);
     };
@@ -42,7 +45,7 @@ export default function Header() {
     <header className="site-header">
       <div className="container site-header__inner">
         <a className="brand" href="#home" onClick={() => setOpen(false)}>
-          MLI 한국지부
+          {site}
         </a>
 
         <button
@@ -53,17 +56,18 @@ export default function Header() {
           aria-controls="main-nav"
           onClick={() => setOpen((value) => !value)}
         >
-          메뉴
+          {nav.menu}
         </button>
 
-        <nav id="main-nav" className="main-nav" aria-label="주 메뉴" data-open={open}>
+        <nav id="main-nav" className="main-nav" aria-label={nav.label} data-open={open}>
           <ul className="main-nav__list">
             {NAV_ITEMS.map((item) => (
-              <li key={item.href}>
+              <li key={item.key}>
                 <a className="main-nav__link"
                   href={item.href}
+                  aria-current={item.pages.includes(page) || item.pages.includes(board) ? "page" : undefined}
                   onClick={() => setOpen(false)}>
-                  {item.label}
+                  {nav[item.key]}
                 </a>
               </li>
             ))}
@@ -76,7 +80,7 @@ export default function Header() {
                   dialog.open("consultation");
                 }}
               >
-                {CONSULTATION.label}
+                {nav.consultation}
               </button>
             </li>
           </ul>

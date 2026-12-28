@@ -1,0 +1,53 @@
+/* 소개·교육·문의 페이지. 색과 간격은 tokens.css, 바탕은 site.css 의 .site-ui 를 따른다. */
+.info-page { display: grid; gap: var(--space-7); }
+.info-page .page-lead { margin-top: -1rem; max-width: 44rem; color: #c9d7e2; font-size: 1.125rem; }
+.page-section { display: grid; gap: var(--space-4); padding-top: var(--space-6); border-top: 1px solid var(--edge); }
+.page-section p { max-width: 44rem; }
+.page-section > div:not(.principles-line) > * + * { margin-top: var(--space-4); }
+.info-page .page-large { font-family: var(--font-serif); font-size: clamp(1.25rem, 2.6vw, 1.625rem); line-height: 1.6; }
+.info-page .page-link {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem;
+  color: var(--accent-light); text-underline-offset: .28em;
+}
+.info-page ul, .info-page ol { padding: 0; list-style: none; }
+.page-cards { display: grid; gap: var(--space-4); margin: 0; }
+.page-cards > li {
+  display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-3);
+  padding: var(--space-5); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--radius-card);
+}
+.page-cards .page-link, .page-cards .button { margin-top: auto; }
+.info-page .page-cards button.button { width: 100%; white-space: normal; padding-block: .6rem; color: var(--surface-dark); background: var(--accent-highlight); border-color: transparent; }
+.info-page .page-cards button.button:enabled:hover { background: var(--color-warm-white); color: var(--surface-dark); }
+.page-cards dl { margin: 0 0 var(--space-3); font-size: .9375rem; }
+.page-cards dt { color: var(--accent-light); }
+.page-cards dd { margin: 0 0 var(--space-3); }
+.page-callout { padding: var(--space-4) var(--space-5); border-left: 3px solid var(--accent-highlight); background: var(--panel); }
+.page-steps { display: grid; gap: var(--space-5); margin: 0; counter-reset: step; }
+.page-steps li { counter-increment: step; padding-top: var(--space-3); border-top: 2px solid var(--accent-highlight); }
+.page-steps h3::before { content: counter(step) ". "; color: var(--accent-highlight); }
+.page-steps p { margin-top: var(--space-2); color: #c9d7e2; font-size: .9375rem; }
+.pending-list { margin: 0; max-width: 44rem; }
+.pending-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: var(--space-4);
+  padding: var(--space-3) 0; border-bottom: 1px solid var(--edge);
+}
+.info-page .principles-line { display: grid; gap: var(--space-3); }
+.info-page .principles-line > div { display: flex; gap: var(--space-3); align-items: baseline; font-size: 1.125rem; }
+.info-page .principles-line span { color: var(--accent-highlight); font-family: var(--font-serif); }
+.contact-layout { display: grid; gap: var(--space-6); align-items: start; }
+.contact-options { display: grid; gap: var(--space-3); justify-items: start; }
+.contact-options p:not(:first-of-type) { margin-top: var(--space-3); }
+.info-page .site-intake button.button--primary { color: var(--surface-dark); background: var(--accent-highlight); border-color: transparent; }
+.info-page .dialog-body p + p { margin-top: var(--space-3); }
+.info-page .dialog-body a { color: var(--accent-light); text-underline-offset: .28em; }
+@media (min-width: 680px) {
+  .page-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 880px) {
+  .page-section { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); gap: var(--space-6); }
+  .page-section .page-cards { grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); }
+  .page-cards--programs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .page-steps { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .info-page .principles-line { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .contact-layout { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}

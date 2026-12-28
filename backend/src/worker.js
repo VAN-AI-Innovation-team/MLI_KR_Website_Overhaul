@@ -27,6 +27,11 @@ const METHODS = {
   '/api/admin/audit-events': ['GET'],
 };
 
+function isSessionProbe(request) {
+  const { pathname, searchParams } = new URL(request.url);
+  return request.method === 'GET' && ['/api/me', '/api/admin/session'].includes(pathname) && searchParams.get('optional') === '1';
+}
+
 // Only imported tests can supply dependencies. Runtime variables cannot enable
 // mock login or replace Google's verification keys in the deployed Worker.
 export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.floor(Date.now() / 1000) } = {}) {
@@ -127,6 +132,8 @@ export function createWorker({ googleKeys, turnstileFetch, clock = () => Math.fl
         }
         return await ownActivity(request, env, member, path.endsWith('/posts') ? 'posts' : 'comments');
       } catch (error) {
+        // The website asks for an existing session on every load. A signed-out visitor is a normal answer, not a failed request.
+        if (error instanceof HttpError && [401, 403].includes(error.status) && isSessionProbe(request)) return json(null, 200, error.headers);
         if (error instanceof HttpError) return json({ error: error.code }, error.status, error.headers);
         return json({ status: 'unavailable' }, 503);
       }

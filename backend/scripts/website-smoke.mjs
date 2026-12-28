@@ -106,6 +106,12 @@ try {
   assert.equal(guideTarget('/ko/theory/').hash, 'materials');
   assert.equal(guideTarget('//example.invalid/ko/'), null);
   assert.equal((await get('/api/me')).status, 401);
+  for (const path of ['/api/me', '/api/admin/session']) {
+    const probe = await get(path + '?optional=1');
+    assert.equal(probe.status, 200);
+    assert.equal(await probe.json(), null);
+  }
+  assert.equal((await get('/api/me/posts?optional=1')).status, 401);
   assert.equal((await get('/api/admin/consultations')).status, 401);
   assert.equal((await (await get('/api/health')).json()).stage, 5);
   assert.ok((await (await get('/api/posts?boardType=community&locale=ko')).json()).items.length);

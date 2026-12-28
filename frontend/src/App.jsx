@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { SiteProvider, useSite } from "./site/SiteProvider.jsx";
-import { boardTypes, normalizeLocation, publicPath } from "./site/routes.js";
+import { TextLanguage, useText } from "./i18n/index.js";
+import { boardTypes, normalizeLocation, publicPath, sitePage } from "./site/routes.js";
 import Layout from "./components/Layout.jsx";
 import { InfoDialogProvider } from "./components/InfoDialog.jsx";
 import Guide from "./components/home/Guide.jsx";
@@ -14,11 +15,11 @@ import Contact from "./components/home/Contact.jsx";
 
 const Workspace = lazy(() => import("./site/Workspace.jsx"));
 
-function SiteContent({ language, changeLanguage, pendingPrompt, setPendingPrompt, askPerspective, autoPlay }) {
-  const [hash, setHash] = useState(() => location.hash.slice(1));
+function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, setPendingPrompt, askPerspective, autoPlay }) {
+  const text = useText();
   const { member, admin, revision } = useSite();
   const section = hash.split("/")[0];
-  const inside = Object.hasOwn(boardTypes, section) || ["mine", "admin", "faq", "materials"].includes(section);
+  const inside = Object.hasOwn(boardTypes, section) || ["mine", "admin", "faq", "materials"].includes(section) || (section === "pages" && Boolean(sitePage(hash.replace("pages", ""))));
   useEffect(() => {
     function sync() {
       const page = normalizeLocation(new URL(location.href));
@@ -31,7 +32,8 @@ function SiteContent({ language, changeLanguage, pendingPrompt, setPendingPrompt
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, []);
+  }, [changeLanguage, setHash]);
+  useEffect(() => { if (!inside) document.title = text.site; }, [inside, text]);
   useLayoutEffect(() => {
     // Canonical, reloadable addresses without a document navigation or losing the home conversation.
     const path = inside && publicPath(hash, language);
@@ -58,13 +60,14 @@ function SiteContent({ language, changeLanguage, pendingPrompt, setPendingPrompt
         <Contact />
       </div>
     </div>
-    {inside && <Suspense fallback={<p className="container" role="status">불러오는 중…</p>}>
+    {inside && <Suspense fallback={<p className="container" role="status">{text.common.loading}</p>}>
       <Workspace key={(member?.user.id ?? "guest") + (admin?.role ?? "")} hash={hash} />
     </Suspense>}
   </>;
 }
 
 export default function App({ initial }) {
+  const [hash, setHash] = useState(() => location.hash.slice(1));
   const [pendingPrompt, setPendingPrompt] = useState("");
   const [language, setLanguage] = useState(() => {
     if (initial.language) return initial.language;
@@ -78,6 +81,9 @@ export default function App({ initial }) {
     try { sessionStorage.setItem("mli-language", language); } catch { /* Keep the in-memory selection. */ }
   }, [language]);
 
+  // Screen readers, fonts and API error messages all follow the document language.
+  useLayoutEffect(() => { document.documentElement.lang = language; }, [language]);
+
   const askPerspective = (prompt) => {
     setPendingPrompt(prompt);
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -85,12 +91,12 @@ export default function App({ initial }) {
   };
 
   return (
-    <SiteProvider showLogin={initial.modal === "login"} language={language} changeLanguage={setLanguage}>
+    <TextLanguage value={language}><SiteProvider showLogin={initial.modal === "login"} language={language} changeLanguage={setLanguage}>
       <InfoDialogProvider initial={initial.modal}>
-        <Layout language={language} onLanguageChange={setLanguage}>
-          <SiteContent autoPlay={initial.autoPlay} changeLanguage={setLanguage} {...{ language, pendingPrompt, setPendingPrompt, askPerspective }} />
+        <Layout language={language} onLanguageChange={setLanguage} page={hash}>
+          <SiteContent hash={hash} setHash={setHash} autoPlay={initial.autoPlay} changeLanguage={setLanguage} {...{ language, pendingPrompt, setPendingPrompt, askPerspective }} />
         </Layout>
       </InfoDialogProvider>
-    </SiteProvider>
+    </SiteProvider></TextLanguage>
   );
 }
