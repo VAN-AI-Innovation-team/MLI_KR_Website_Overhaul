@@ -7,6 +7,11 @@ export default {
     remove: "删除", reallyRemove: "确认删除", pending: "待确认", newWindow: "新窗口",
     original: "韩语原文，译文等待批准。",
   },
+  notFound: {
+    title: "找不到页面",
+    lead: "地址有误或页面不存在。请检查地址，或从下方选择页面。",
+    home: "返回首页",
+  },
   nav: {
     label: "主菜单", menu: "菜单", about: "关于 MLI", theory: "理论与研究", programs: "教育与咨询",
     community: "社区", newsroom: "新闻中心", contact: "联系我们", consultation: "申请咨询",

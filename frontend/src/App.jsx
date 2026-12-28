@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useState } from "react";
 import { SiteProvider, useSite } from "./site/SiteProvider.jsx";
 import { TextLanguage, useText } from "./i18n/index.js";
-import { boardTypes, normalizeLocation, publicPath, sitePage } from "./site/routes.js";
+import { NOT_FOUND, boardTypes, normalizeLocation, publicPath, sitePage } from "./site/routes.js";
 import Layout from "./components/Layout.jsx";
 import { InfoDialogProvider } from "./components/InfoDialog.jsx";
 import Guide from "./components/home/Guide.jsx";
@@ -15,31 +15,49 @@ import Contact from "./components/home/Contact.jsx";
 
 const Workspace = lazy(() => import("./site/Workspace.jsx"));
 
+function isInside(hash) {
+  const section = hash.split("/")[0];
+  return Object.hasOwn(boardTypes, section) || ["mine", "admin", "faq", "materials", NOT_FOUND].includes(section) || (section === "pages" && Boolean(sitePage(hash.replace("pages", ""))));
+}
+
+// Canonical, reloadable addresses without a document navigation or losing the home conversation.
+function showAddress(hash, language) {
+  if (hash === NOT_FOUND) return;
+  const url = (isInside(hash) && publicPath(hash, language)) || "/" + (hash ? "#" + hash : "");
+  if (location.pathname + location.hash !== url) history.replaceState(null, "", url);
+}
+
 function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, setPendingPrompt, askPerspective, autoPlay }) {
   const text = useText();
   const { member, admin, revision } = useSite();
-  const section = hash.split("/")[0];
-  const inside = Object.hasOwn(boardTypes, section) || ["mine", "admin", "faq", "materials"].includes(section) || (section === "pages" && Boolean(sitePage(hash.replace("pages", ""))));
+  const inside = isInside(hash);
   useEffect(() => {
     function sync() {
       const page = normalizeLocation(new URL(location.href));
       if (!location.hash && page.language) changeLanguage(page.language);
-      setHash(page.hash || "home");
+      const next = page.hash || "home";
+      setHash(next);
+      // A link to the page already open leaves the state unchanged, so no effect would tidy the address.
+      if (next === hash) showAddress(next, (!location.hash && page.language) || language);
     }
+    // Following a link to the open page would only add a duplicate history entry.
+    function stay(event) {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      if (!inside || event.target.closest?.("a")?.getAttribute("href") !== "#" + hash) return;
+      event.preventDefault();
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+    document.addEventListener("click", stay);
     window.addEventListener("hashchange", sync);
     window.addEventListener("popstate", sync);
     return () => {
+      document.removeEventListener("click", stay);
       window.removeEventListener("hashchange", sync);
       window.removeEventListener("popstate", sync);
     };
-  }, [changeLanguage, setHash]);
+  }, [changeLanguage, setHash, hash, inside, language]);
   useEffect(() => { if (!inside) document.title = text.site; }, [inside, text]);
-  useLayoutEffect(() => {
-    // Canonical, reloadable addresses without a document navigation or losing the home conversation.
-    const path = inside && publicPath(hash, language);
-    const url = path || "/" + (hash ? "#" + hash : "");
-    if (location.pathname + location.hash !== url) history.replaceState(null, "", url);
-  }, [hash, inside, language]);
+  useLayoutEffect(() => { showAddress(hash, language); }, [hash, language]);
   useLayoutEffect(() => {
     if (inside || !hash || hash === "home") {
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -67,7 +85,7 @@ function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, s
 }
 
 export default function App({ initial }) {
-  const [hash, setHash] = useState(() => location.hash.slice(1));
+  const [hash, setHash] = useState(() => initial.hash === NOT_FOUND ? NOT_FOUND : location.hash.slice(1));
   const [pendingPrompt, setPendingPrompt] = useState("");
   const [language, setLanguage] = useState(() => {
     if (initial.language) return initial.language;

@@ -6,6 +6,11 @@ export default {
     remove: "삭제", reallyRemove: "정말 삭제", pending: "확정 전", newWindow: "새 창",
     original: "",
   },
+  notFound: {
+    title: "페이지를 찾을 수 없습니다",
+    lead: "주소가 잘못되었거나 없는 페이지입니다. 주소를 다시 확인하거나 아래에서 원하는 페이지로 이동해 주세요.",
+    home: "홈으로",
+  },
   nav: {
     label: "주 메뉴", menu: "메뉴", about: "MLI 소개", theory: "이론·연구", programs: "교육·상담",
     community: "자유게시판", newsroom: "뉴스룸", contact: "문의", consultation: "상담 신청",

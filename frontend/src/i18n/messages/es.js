@@ -7,6 +7,11 @@ export default {
     remove: "Eliminar", reallyRemove: "Sí, eliminar", pending: "Por confirmar", newWindow: "ventana nueva",
     original: "Original en coreano. La traducción está pendiente de aprobación.",
   },
+  notFound: {
+    title: "Página no encontrada",
+    lead: "La dirección es incorrecta o la página no existe. Revisa la dirección o elige una página a continuación.",
+    home: "Ir al inicio",
+  },
   nav: {
     label: "Menú principal", menu: "Menú", about: "Acerca de MLI", theory: "Teoría", programs: "Programas",
     community: "Comunidad", newsroom: "Noticias", contact: "Contacto", consultation: "Solicitar consulta",
