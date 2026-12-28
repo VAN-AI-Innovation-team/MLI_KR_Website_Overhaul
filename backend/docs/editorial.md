@@ -1,5 +1,11 @@
 # MLI 백엔드 4단계 · 게시판, 댓글, 신고와 검수·발행
 
+## 통합 홈페이지의 발행 절차
+
+[통합 시연](../../README.md)에서는 공식 글을 미리 본 뒤 검수 요청, 원문 승인, 즉시 또는 예약 발행 순으로 진행합니다. 댓글 허용 기본값은 자유게시판에서 켜지고 공지사항·보도자료 등 공식 글에서는 꺼집니다. 이전 버전 복원은 선택한 언어의 내용을 초안으로 저장합니다. 공개 전에 다시 승인해야 합니다.
+
+OPS에 `0010_publication_schedule.sql`을 적용합니다. 로컬 통합 서버와 Worker의 예약 작업이 1분 간격으로 최대 10건을 확인합니다. 예약한 글을 수정하거나 숨기면 예약을 취소합니다. 예약 시각에 원문 승인·운영자 계정 활성 상태·허용 목록·발행 권한을 다시 확인합니다. 검사를 통과하지 못하면 검수 상태를 유지하고 `post.schedule_blocked`를 기록합니다. 공개 시 해당 글과 하위 댓글을 우선 동기화합니다. 실패하거나 남은 작업은 발행 재시도 메뉴에서 처리합니다.
+
 ## 실행과 화면 확인
 
 Node.js 24 이상에서 `backend` 폴더를 열고 실행합니다.
@@ -52,7 +58,7 @@ npm.cmd run demo
 
 | 메서드·경로 | 계약 |
 | --- | --- |
-| GET `/api/posts` | `boardType`, `locale`, `q`(제목·요약), `limit`, `offset`. 공개 복사본만 조회 |
+| GET `/api/posts` | `boardType`, `locale`, `q`(제목·요약·본문), `limit`, `offset`. 공개 복사본만 조회 |
 | GET `/api/posts/:id` | `locale` 선택. 공개 글 상세 |
 | POST `/api/posts` | `{title, summary?, body, locale?, commentsEnabled?, status?}`. 기본 `review` |
 | GET `/api/me/posts/:id` | 본인 글의 현재 내용·번역·버전. 삭제 글은 404 |
@@ -73,13 +79,15 @@ npm.cmd run demo
 
 | 메서드·경로 | 계약 |
 | --- | --- |
-| GET `/api/admin/posts` | `status`, `boardType`, `limit`, `offset` |
+| GET `/api/admin/posts` | `status`, `boardType`, `q`(제목·작성자), `from`, `to`, `reported`(최소 신고 수), `limit`, `offset` |
 | POST `/api/admin/posts` | 회원 작성 필드 + `boardType?`, `slug?`, `isPinned?`. 기본 `draft` |
 | GET `/api/admin/posts/:id` | 현재 원본과 모든 번역 상태 |
 | PATCH `/api/admin/posts/:id` | 회원 수정 필드 + `locale?`, `isPinned?`. 새 번역에는 제목·본문 필수 |
 | GET `/api/admin/posts/:id/revisions` | 최근 수정 이력 최대 100개 |
 | POST `/api/admin/posts/:id/approve` | `{version, locale?}`. 선택 언어 승인 |
 | POST `/api/admin/posts/:id/publish` | `{version}`. 승인된 원문이 있는 검수 대기 글 발행 |
+| POST `/api/admin/posts/:id/schedule` | `{version, scheduledAt}`. 승인된 원문이 있는 검수 대기 글을 미래 Unix 초에 예약 |
+| POST `/api/admin/posts/:id/unschedule` | `{version}`. 예약을 해제하고 검수 상태 유지 |
 | POST `/api/admin/posts/:id/archive` | `{version}`. 공개 복사본 제거·보관 |
 | POST `/api/admin/posts/:id/unarchive` | `{version}`. 보관에서 초안으로 복원 |
 | GET `/api/admin/comments` | `postId`, `status`, `limit`, `offset` |

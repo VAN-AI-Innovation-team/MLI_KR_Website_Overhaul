@@ -12,13 +12,15 @@ const FOLLOW_UP = /^(?:그럼|그렇게|다음|조금 더|어떻게 시작|下�
 const IMMEDIATE_DANGER = /죽고 싶|자살할|자해할|목숨을 끊|당장 위험|\b(?:kill myself|end my life|want to die|hurt myself|immediate danger)\b|想自杀|想死|伤害自己|今すぐ死にたい|自殺したい|自分を傷つけたい|\b(?:matarme|suicidarme|poner fin a mi vida|me suicider|me tuer|mettre fin a ma vie)\b/iu;
 
 function input(body, allowOptions) {
-  onlyFields(body, allowOptions ? ['question', 'locale', 'history', 'stream', 'useAi'] : ['question', 'locale']);
+  onlyFields(body, allowOptions ? ['question', 'locale', 'history', 'stream', 'useAi', 'intent'] : ['question', 'locale']);
+  const intent = body.intent ?? 'auto';
+  if (!['auto', 'reflection', 'theory', 'navigation'].includes(intent)) throw new HttpError(400, 'INVALID_GUIDE_OPTIONS');
   const question = text(body.question, 1000, false, true);
   const locale = language(body.locale);
   const history = body.history ?? [];
   if (!Array.isArray(history) || history.length > 2 || (body.stream !== undefined && typeof body.stream !== 'boolean')
     || (body.useAi !== undefined && typeof body.useAi !== 'boolean')) throw new HttpError(400, 'INVALID_GUIDE_OPTIONS');
-  return { question, locale, history: history.map(item => text(item, 400, false, true)),
+  return { question, locale, intent, history: history.map(item => text(item, 400, false, true)),
     stream: body.stream === true, useAi: body.useAi !== false };
 }
 
@@ -62,11 +64,46 @@ async function resolveGuide(request, env, options, clock) {
 
   const routes = await publicGuideRoutes(env, locale);
   const links = routeMatches(redactedQuestion(question), routes);
+  const include = key => {
+    const route = routes.find(entry => entry.key === key);
+    if (route && !links.some(link => link.key === key)) {
+      const { aliases, ...link } = route;
+      links.push(link);
+    }
+  };
+  // Account help links only to the public sign-in page. This code never reads user records.
+  if (responseLocale === 'ko') {
+    if (normalized.includes('관리자')) {
+      return { mode: 'navigation', locale: responseLocale, sources: [], links,
+        paragraphs: [links.length ? '홈페이지 하단 관리자에서 허용된 Google 계정과 추가 코드로 인증하세요. 가이드는 관리 작업을 실행할 수 없습니다.' : messages.noRoute] };
+    }
+    const mine = /내가? (?:쓴 |작성한 |남긴 )?(댓글|글|게시글)|내 활동/.exec(normalized);
+    if (mine) {
+      include('login');
+      const activity = mine[1] === '댓글' ? 'comments' : 'posts';
+      if (/없어|사라|숨김|삭제/.test(normalized)) include('contact');
+      const pages = links.map(link => link.key === 'login' ?
+        { ...link, label: activity === 'comments' ? '내 댓글' : '내 글', path: link.path + '?next=/me/' + activity } : link);
+      return { mode: 'navigation', locale: responseLocale, sources: [], links: pages, paragraphs: [
+        (pages.some(link => link.key === 'notices') ? '공지사항은 로그인 없이 읽을 수 있습니다. ' : '') +
+        '로그인 후 내 활동에서 ' + (activity === 'comments' ? '내 댓글' : '내 글') + '과 공개 상태를 확인할 수 있습니다.'] };
+    }
+    if (/상담|예약/.test(normalized) && /확정|접수됐|접수된|예약된|예약됐/.test(normalized)) {
+      include('consultation');
+      return { mode: 'navigation', locale: responseLocale, sources: [], links,
+        paragraphs: ['대화만으로는 상담이 접수되지 않습니다. 신청서에서 내용을 확인하고 제출해 주세요. 접수 후 담당자와 일정을 협의해야 확정됩니다.'] };
+    }
+    if (/사람들.*(나누|나눌)|연구소.*발표/.test(normalized)) {
+      include('community'); include('notices'); include('press');
+      return { mode: 'navigation', locale: responseLocale, sources: [], links, paragraphs: [
+        '다른 이용자와의 대화는 자유게시판, 운영 일정은 공지사항, 공식 발표는 보도자료에서 확인하세요. 읽기는 비회원도 가능하며 글과 댓글을 쓸 때 로그인합니다.'] };
+    }
+  }
   const withFaq = (choices, possible) => choices.some(link => link.key === 'faq') ? choices : [
     ...choices, ...possible.filter(route => route.key === 'faq').map(({ aliases, ...route }) => route),
   ];
   const faqLinks = withFaq(links, routes);
-  if (matchesNavigation(normalized, links) && !MIXED.test(normalized)) {
+  if (options.intent === 'navigation' || (options.intent === 'auto' && matchesNavigation(normalized, links) && !MIXED.test(normalized))) {
     return { mode: 'navigation', locale: responseLocale, paragraphs: [links.length ? messages.navigation : messages.noRoute], sources: [], links };
   }
 
@@ -75,7 +112,7 @@ async function resolveGuide(request, env, options, clock) {
     cards = await retrieveCards(env, redactedQuestion(history.at(-1)), responseLocale, now, locale);
   }
   if (!cards.length) return faqResult(responseLocale, messages, [], faqLinks, 'NO_APPROVED_SOURCE');
-  if (!useAi || (!MIXED.test(normalized) && DEFINITION.test(normalized) && question.length <= 100)) {
+  if (!useAi || options.intent === 'theory' || (options.intent === 'auto' && !MIXED.test(normalized) && DEFINITION.test(normalized) && question.length <= 100)) {
     return faqResult(responseLocale, messages, cards, faqLinks, 'APPROVED_KNOWLEDGE');
   }
 

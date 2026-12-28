@@ -66,7 +66,7 @@ export async function privatePost(env, id) {
     meta_title AS metaTitle, meta_description AS metaDescription,
     reviewed_by AS reviewedBy, approved_at AS approvedAt FROM post_translations WHERE post_id = ? ORDER BY locale`).bind(id).all();
   return { id: p.id, boardType: p.board_type, authorId: p.author_id, slug: p.slug,
-    originalLanguage: p.original_language, status: p.status, version: p.version,
+    originalLanguage: p.original_language, status: p.status, version: p.version, scheduledAt: p.scheduled_at,
     commentsEnabled: Boolean(p.comments_enabled), isPinned: Boolean(p.is_pinned),
     moderationReason: p.public_moderation_reason, createdAt: p.created_at, updatedAt: p.updated_at,
     translations: translations.results, contentFormat: 'plain_text' };

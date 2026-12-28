@@ -59,7 +59,7 @@ export const ROUTE_TERMS = {
   press: ['보도자료', 'press', '新闻稿', 'prensa', 'communiqués', 'プレスリリース'],
   faq: ['faq', '자주 묻는', 'frequently asked', '常见问题', 'preguntas frecuentes', 'questions fréquentes', 'よくある質問'],
   login: ['로그인', 'sign in', 'login', '登录', 'iniciar sesión', 'connexion', 'ログイン'],
-  admin_entry: ['관리자 입장', 'operator sign in', '管理员入口', 'entrada de operador', 'accès administrateur', '管理者ログイン'],
+  admin_entry: ['관리자', 'admin', 'administrator', 'operator sign in', '管理员入口', 'entrada de operador', 'accès administrateur', '管理者ログイン'],
 };
 
 const LANGUAGE_REQUESTS = {

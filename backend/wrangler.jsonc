@@ -5,6 +5,7 @@
   "compatibility_date": "2026-11-08",
   "workers_dev": false,
   "send_metrics": false,
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": false },
   "assets": {
     "directory": "./demo",
@@ -12,6 +13,8 @@
   },
   "vars": {
     "MLI_AI_ENABLED": "false",
+    "PAUSE_COMMUNITY_WRITES": "false",
+    "PAUSE_INTAKE": "false",
     "ENABLE_PAID_APIS": "false",
     "ENABLE_AUTOMATED_EMAIL": "false",
     "ENABLE_LARGE_UPLOADS": "false"

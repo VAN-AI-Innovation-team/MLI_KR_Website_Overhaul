@@ -126,7 +126,7 @@ export async function flushPublications(env, now, { type, id, postId, originalId
   return { synchronized: pending.n === 0, pending: pending.n, done, failed };
 }
 
-export async function publicationResult(env, type, id, now, payload, successStatus = 200) {
+export async function syncPublication(env, type, id, now) {
   const publication = await flushPublications(env, now, { type, id });
   if (type === 'post') {
     const current = await env.OPS_DB.prepare('SELECT status FROM posts WHERE id = ?').bind(id).first();
@@ -143,6 +143,11 @@ export async function publicationResult(env, type, id, now, payload, successStat
     publication.failed += translations.failed;
     publication.synchronized = publication.synchronized && translations.synchronized;
   }
+  return publication;
+}
+
+export async function publicationResult(env, type, id, now, payload, successStatus = 200) {
+  const publication = await syncPublication(env, type, id, now);
   return json({ ...payload, publication }, publication.synchronized ? successStatus : 202);
 }
 

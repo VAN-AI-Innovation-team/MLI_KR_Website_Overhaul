@@ -1,4 +1,5 @@
 import { HttpError, json } from './http.js';
+import { dayStart } from './intake-admin.js';
 import { reserveAttempts } from './auth.js';
 import { BOARDS, POST_STATES, onlyFields, text, identifier, version, language, boolean,
   query, page, target, audit, job, postRecord, privatePost } from './editorial-common.js';
@@ -17,12 +18,15 @@ const PUBLIC_FROM = `FROM published_posts p
 
 async function visiblePosts(env, items) {
   if (!items.length) return [];
-  const allowed = await env.OPS_DB.prepare(`SELECT p.id, p.version FROM posts p WHERE p.status = 'published'
+  const allowed = await env.OPS_DB.prepare(`SELECT p.id, p.version, p.created_at AS createdAt,
+    EXISTS(SELECT 1 FROM post_revisions r WHERE r.post_id = p.id AND r.locale = p.original_language) AS edited,
+    CASE WHEN p.comments_enabled = 1 THEN (SELECT count(*) FROM comments c WHERE c.post_id = p.id AND c.status = 'published') ELSE 0 END AS commentCount
+    FROM posts p WHERE p.status = 'published'
     AND p.id IN (SELECT value FROM json_each(?)) AND EXISTS (SELECT 1 FROM post_translations t
       WHERE t.post_id = p.id AND t.locale = p.original_language AND t.status = 'approved')`)
     .bind(JSON.stringify(items.map(item => item.id))).all();
-  const versions = new Map(allowed.results.map(p => [p.id, p.version]));
-  return items.filter(p => versions.get(p.id) === p.version).map(p => ({ ...p,
+  const versions = new Map(allowed.results.map(p => [p.id, p]));
+  return items.filter(p => versions.get(p.id)?.version === p.version).map(p => ({ ...p, ...versions.get(p.id),
     commentsEnabled: Boolean(p.commentsEnabled), isPinned: Boolean(p.isPinned), contentFormat: 'plain_text' }));
 }
 
@@ -38,8 +42,8 @@ export async function listPosts(request, env) {
   }
   if (params.has('q')) {
     const search = text(params.get('q'), 100).replace(/[\\%_]/g, '\\$&');
-    clauses.push("(COALESCE(t.title, original.title) LIKE ? ESCAPE '\\' OR COALESCE(t.summary, original.summary) LIKE ? ESCAPE '\\')");
-    values.push(`%${search}%`, `%${search}%`);
+    clauses.push("(COALESCE(t.title, original.title) LIKE ? ESCAPE '\\' OR COALESCE(t.summary, original.summary) LIKE ? ESCAPE '\\' OR COALESCE(t.body, original.body) LIKE ? ESCAPE '\\')");
+    values.push(`%${search}%`, `%${search}%`, `%${search}%`);
   }
   const candidates = await env.CONTENT_DB.prepare(`SELECT ${PUBLIC_COLUMNS} ${PUBLIC_FROM}
     ${clauses.length ? `WHERE ${clauses.join(' AND ')}` : ''}
@@ -82,8 +86,10 @@ export async function postRevisions(env, id) {
 
 export async function commitPost(env, current, actor, changes, action, now, extras = () => []) {
   const eventId = crypto.randomUUID();
-  const next = { ...current, ...changes, version: current.version + 1, updated_at: now };
-  const values = { ...changes, version: next.version, updated_at: now };
+  // Scheduling applies to a single reviewed version. Editing, hiding, re-reviewing
+  // or deleting a post invalidates the previous reservation in the same write.
+  const values = { scheduled_at: null, scheduled_by: null, ...changes, version: current.version + 1, updated_at: now };
+  const next = { ...current, ...values };
   const [result] = await env.OPS_DB.batch([
     env.OPS_DB.prepare(`UPDATE posts SET ${Object.keys(values).map(key => `${key} = ?`).join(', ')}
       WHERE id = ? AND version = ? RETURNING id, version`).bind(...Object.values(values), current.id, current.version),
@@ -109,7 +115,7 @@ export async function createPost(request, env, body, actor, now, admin = false) 
   const metaDescription = text(body.metaDescription ?? '', 320, true) ?? '';
   const status = body.status ?? (admin ? 'draft' : 'review');
   if (!['draft', 'review'].includes(status)) throw new HttpError(400, 'INVALID_STATUS');
-  const comments = body.commentsEnabled === undefined ? 1 : boolean(body.commentsEnabled);
+  const comments = body.commentsEnabled === undefined ? Number(board === 'community') : boolean(body.commentsEnabled);
   const pinned = admin && body.isPinned !== undefined ? boolean(body.isPinned) : 0;
   const id = crypto.randomUUID();
   const slug = body.slug ?? `${board}-${id}`;
@@ -194,10 +200,17 @@ export async function deleteOwnPost(request, env, body, id, member, now) {
 }
 
 export async function listComments(request, env, postId, member = null) {
-  const params = query(request, ['limit', 'offset']);
-  const { limit, offset } = page(params);
+  const params = query(request, ['limit', 'offset', 'focus']);
+  let { limit, offset } = page(params);
   const parent = await publicPost(env, postId);
   if (!parent.commentsEnabled) return json({ items: [], nextOffset: null, limit, offset });
+  if (params.has('focus')) {
+    const focus = identifier(params.get('focus'));
+    const position = await env.CONTENT_DB.prepare(`SELECT count(*) AS n FROM published_comments
+      WHERE post_id = ? AND (created_at,id) < (SELECT created_at,id FROM published_comments WHERE post_id = ? AND id = ?)`)
+      .bind(postId, postId, focus).first();
+    offset = Math.floor(position.n / limit) * limit;
+  }
   const copies = await env.CONTENT_DB.prepare(`SELECT id, post_id AS postId, author_display_name AS authorDisplayName,
     locale, body, source_version AS version, created_at AS createdAt, updated_at AS updatedAt FROM published_comments
     WHERE post_id = ? ORDER BY created_at, id LIMIT ? OFFSET ?`).bind(postId, limit + 1, offset).all();
@@ -300,7 +313,7 @@ export async function submitReport(request, env, body, member, now) {
 }
 
 export async function adminPostList(request, env) {
-  const params = query(request, ['status', 'boardType', 'limit', 'offset']);
+  const params = query(request, ['status', 'boardType', 'limit', 'offset', 'q', 'from', 'to', 'reported']);
   const { limit, offset } = page(params);
   const clauses = [];
   const values = [];
@@ -312,14 +325,27 @@ export async function adminPostList(request, env) {
     if (!BOARDS.includes(params.get('boardType'))) throw new HttpError(400, 'INVALID_BOARD');
     clauses.push('p.board_type = ?'); values.push(params.get('boardType'));
   }
+  if (params.has('q')) {
+    const q = text(params.get('q'), 100);
+    clauses.push('(instr(lower(t.title),lower(?)) > 0 OR instr(lower(u.nickname),lower(?)) > 0)');
+    values.push(q,q);
+  }
+  if (params.has('from')) { clauses.push('p.created_at >= ?'); values.push(dayStart(params.get('from'))); }
+  if (params.has('to')) { clauses.push('p.created_at < ?'); values.push(dayStart(params.get('to')) + 86400); }
+  const reports = '(SELECT count(*) FROM reports r WHERE r.post_id = p.id)';
+  if (params.has('reported')) {
+    if (!/^\d{1,5}$/.test(params.get('reported'))) throw new HttpError(400, 'INVALID_QUERY');
+    clauses.push(reports + ' >= ?'); values.push(Number(params.get('reported')));
+  }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const source = `FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN post_translations t
+      ON t.post_id = p.id AND t.locale = p.original_language ${where}`;
   const [items, count] = await env.OPS_DB.batch([
     env.OPS_DB.prepare(`SELECT p.id, p.board_type AS boardType, p.status, p.version, p.author_id AS authorId,
-      u.nickname AS authorDisplayName, t.title, p.updated_at AS updatedAt, p.original_language AS originalLanguage
-      FROM posts p JOIN users u ON u.id = p.author_id LEFT JOIN post_translations t
-      ON t.post_id = p.id AND t.locale = p.original_language ${where} ORDER BY p.updated_at DESC, p.id DESC LIMIT ? OFFSET ?`)
+      u.nickname AS authorDisplayName, t.title, p.updated_at AS updatedAt, p.original_language AS originalLanguage, p.scheduled_at AS scheduledAt
+      , p.created_at AS createdAt, ${reports} AS reportCount ${source} ORDER BY p.updated_at DESC, p.id DESC LIMIT ? OFFSET ?`)
       .bind(...values, limit, offset),
-    env.OPS_DB.prepare(`SELECT count(*) AS n FROM posts p ${where}`).bind(...values),
+    env.OPS_DB.prepare(`SELECT count(*) AS n ${source}`).bind(...values),
   ]);
   return json({ items: items.results, total: count.results[0].n, limit, offset });
 }

@@ -1,7 +1,8 @@
 import { HttpError, json, sha256 } from './http.js';
 import { onlyFields, text, identifier, version, language, query, page, target, audit, postRecord, privatePost } from './editorial-common.js';
 import { commitPost, commitComment, commentRecord, publicPost, postRevisions } from './editorial.js';
-import { publicationResult } from './publication.js';
+import { publicationResult, syncPublication } from './publication.js';
+import { unixTime } from './intake.js';
 
 export async function adminReadPost(request, env, id, revisions = false) {
   query(request); await postRecord(env, id);
@@ -9,7 +10,8 @@ export async function adminReadPost(request, env, id, revisions = false) {
 }
 
 export async function postAction(request, env, body, id, action, admin, now) {
-  query(request); onlyFields(body, action === 'approve' ? ['version', 'locale'] : ['version']); version(body.version);
+  query(request); onlyFields(body, action === 'approve' ? ['version', 'locale'] :
+    action === 'schedule' ? ['version', 'scheduledAt'] : ['version']); version(body.version);
   const current = await postRecord(env, id);
   if (current.version !== body.version) throw new HttpError(409, 'VERSION_CONFLICT');
   if (['hidden', 'deleted'].includes(current.status)) throw new HttpError(409, 'POST_LOCKED');
@@ -24,12 +26,19 @@ export async function postAction(request, env, body, id, action, admin, now) {
     extras = eventId => [env.OPS_DB.prepare(`UPDATE post_translations SET status = 'approved', reviewed_by = ?, approved_at = ?, updated_at = ?
       WHERE post_id = ? AND locale = ? AND EXISTS (SELECT 1 FROM audit_events WHERE id = ?)`)
       .bind(admin.session.user_id, now, now, id, locale, eventId)];
-  } else if (action === 'publish') {
+  } else if (action === 'unschedule') {
+    if (!current.scheduled_at) throw new HttpError(409, 'INVALID_STATUS_TRANSITION');
+    changes = { scheduled_at: null, scheduled_by: null };
+  } else if (action === 'publish' || action === 'schedule') {
     if (current.status !== 'review') throw new HttpError(409, 'REVIEW_REQUIRED');
     const original = await env.OPS_DB.prepare(`SELECT locale FROM post_translations WHERE post_id = ? AND locale = ? AND status = 'approved'`)
       .bind(id, current.original_language).first();
     if (!original) throw new HttpError(409, 'APPROVAL_REQUIRED');
-    changes = { status: 'published', published_at: current.published_at ?? now };
+    if (action === 'schedule') {
+      const scheduled = unixTime(body.scheduledAt);
+      if (!scheduled || scheduled <= now) throw new HttpError(400, 'INVALID_SCHEDULE');
+      changes = { scheduled_at: scheduled, scheduled_by: admin.session.user_id };
+    } else changes = { status: 'published', published_at: current.published_at ?? now };
   } else if (action === 'archive') {
     if (!['draft', 'review', 'published'].includes(current.status)) throw new HttpError(409, 'INVALID_STATUS_TRANSITION');
     changes = { status: 'archived' };
@@ -39,6 +48,39 @@ export async function postAction(request, env, body, id, action, admin, now) {
   }
   await commitPost(env, current, admin, changes, `post.${action}`, now, extras);
   return publicationResult(env, 'post', id, now, { item: await privatePost(env, id) });
+}
+
+// Process only the exact scheduled versions. A revoked publisher or an unapproved
+// original must not be published even if the user still has a browser session.
+export async function runScheduledPublications(env, now) {
+  const allowed = (env.ADMIN_GOOGLE_SUBJECTS ?? '').split(',').map(s => s.trim()).filter(Boolean);
+  const db = env.OPS_DB;
+  const due = await db.prepare(`SELECT id, version, scheduled_by FROM posts
+    WHERE scheduled_at IS NOT NULL AND scheduled_at <= ? AND status = 'review' ORDER BY scheduled_at, id LIMIT 10`).bind(now).all();
+  for (const row of due.results) {
+    const event = crypto.randomUUID();
+    const canPublish = `EXISTS (SELECT 1 FROM post_translations t WHERE t.post_id=posts.id
+      AND t.locale=posts.original_language AND t.status='approved') AND EXISTS (
+        SELECT 1 FROM admin_memberships m JOIN users u ON m.user_id=u.id JOIN auth_identities i ON i.user_id=u.id
+        WHERE m.user_id=posts.scheduled_by AND m.is_active=1 AND m.role IN ('admin','editor')
+        AND u.status='active' AND i.provider='google' AND i.subject IN (SELECT value FROM json_each(?)))`;
+    const [, , job] = await db.batch([
+      db.prepare(`UPDATE posts SET status=CASE WHEN ${canPublish} THEN 'published' ELSE 'review' END,
+        published_at=CASE WHEN ${canPublish} THEN coalesce(published_at, ?) ELSE published_at END,
+        updated_at=?, version=version+1, scheduled_at=NULL, scheduled_by=NULL
+        WHERE id=? AND version=? AND status='review' AND scheduled_at <= ?`)
+        .bind(JSON.stringify(allowed), JSON.stringify(allowed), now, now, row.id, row.version, now),
+      db.prepare(`INSERT INTO audit_events (id,actor_user_id,actor_kind,action,target_type,target_id,previous_state,next_state,request_id,created_at)
+        SELECT ?, ?, 'system', CASE WHEN status='published' THEN 'post.scheduled_publish' ELSE 'post.schedule_blocked' END,
+          'post', id, 'review', status, ?, ? FROM posts WHERE id=? AND changes()=1`)
+        .bind(event,row.scheduled_by,event,now,row.id),
+      db.prepare(`INSERT INTO publication_jobs (id,target_type,target_id,target_version,operation,available_at,created_at,updated_at)
+        SELECT ?, 'post', target_id, ?, 'sync', ?, ?, ? FROM audit_events WHERE id=? AND next_state='published'`)
+        .bind(crypto.randomUUID(),row.version+1,now,now,now,event),
+    ]);
+    // Prioritize this post and rebuild its comments just like a manual publish.
+    if (job.meta.changes) await syncPublication(env, 'post', row.id, now);
+  }
 }
 
 export async function moderate(request, env, body, admin, now) {
@@ -138,8 +180,9 @@ export async function adminComments(request, env) {
   }
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
   const result = await env.OPS_DB.prepare(`SELECT c.id, c.post_id AS postId, c.body, c.status, c.version,
-    c.public_moderation_reason AS moderationReason, u.nickname AS authorDisplayName, c.updated_at AS updatedAt
-    FROM comments c JOIN users u ON u.id = c.author_id ${where} ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`)
+    c.created_at AS createdAt, t.title AS postTitle, c.public_moderation_reason AS moderationReason, u.nickname AS authorDisplayName, c.updated_at AS updatedAt
+    FROM comments c JOIN users u ON u.id = c.author_id JOIN posts p ON p.id = c.post_id
+    LEFT JOIN post_translations t ON t.post_id = p.id AND t.locale = p.original_language ${where} ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?`)
     .bind(...values, limit, offset).all();
   return json({ items: result.results, limit, offset, contentFormat: 'plain_text' });
 }

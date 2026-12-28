@@ -21,7 +21,7 @@ const DYNAMIC = [
   [/^\/api\/posts\/([^/]+)$/, 'post', ['GET', 'PATCH', 'DELETE']],
   [/^\/api\/comments\/([^/]+)$/, 'comment', ['PATCH', 'DELETE']],
   [/^\/api\/me\/posts\/([^/]+)(\/revisions)?$/, 'ownPost', ['GET']],
-  [/^\/api\/admin\/posts\/([^/]+)\/(approve|publish|archive|unarchive)$/, 'action', ['POST']],
+  [/^\/api\/admin\/posts\/([^/]+)\/(approve|publish|schedule|unschedule|archive|unarchive)$/, 'action', ['POST']],
   [/^\/api\/admin\/posts\/([^/]+)(\/revisions)?$/, 'adminPost', ['GET', 'PATCH']],
   [/^\/api\/admin\/reports\/([^/]+)$/, 'adminReport', ['PATCH']],
 ];
@@ -57,7 +57,7 @@ export async function handleEditorial(request, env, now, route) {
     const permissions = type === 'audit' ? ['audit:read']
       : ['adminComments', 'adminReports', 'adminReport', 'moderation'].includes(type) ? ['moderation:write']
       : ['publications', 'retry'].includes(type) ? ['content:publish', 'moderation:write']
-      : type === 'action' && ['approve', 'publish'].includes(extra) ? ['content:publish']
+      : type === 'action' && ['approve', 'publish', 'schedule', 'unschedule'].includes(extra) ? ['content:publish']
       : method === 'GET' ? ['content:write', 'moderation:write'] : ['content:write'];
     if (!permissions.some(permission => actor.permissions.includes(permission))) throw new HttpError(403, 'ADMIN_FORBIDDEN');
   } else actor = await requireMember(request, env, now);

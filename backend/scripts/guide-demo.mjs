@@ -32,7 +32,7 @@ export async function seedGuide(runtime, operatorId, now) {
     await runtime.ops.prepare(`INSERT INTO knowledge_documents
       (id, title, source_url, source_type, locale, source_locator, body, publisher, keywords, rights_status, status,
        reviewed_by, approved_at, approval_reference, original_id, original_version, created_at, updated_at)
-      VALUES (?, ?, 'https://example.com/', 'other', ?, 'Demo material', ?, 'MLI demo', ?, 'cleared', 'approved',
+      VALUES (?, ?, 'https://example.com/', 'other', ?, 'FAQ', ?, 'MLI Guide', ?, 'cleared', 'approved',
         ?, ?, 'local-demo-fixture', ?, ?, ?, ?)`)
       .bind(id, title, locale, body, keywords, operatorId, now, locale === 'ko' ? null : originalId,
         locale === 'ko' ? null : 1, now, now).run();

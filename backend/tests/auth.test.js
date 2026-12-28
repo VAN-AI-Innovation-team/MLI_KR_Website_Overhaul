@@ -142,6 +142,10 @@ test('stage 2 migration preserves stage 1 users and health detects a missing upg
   assert.equal((await browser(f).call('/api/health')).response.status, 503);
   ops.exec(readFileSync(new URL('../migrations/ops/0007_editorial_workflow.sql', import.meta.url), 'utf8'));
   ops.exec(readFileSync(new URL('../migrations/ops/0008_guide.sql', import.meta.url), 'utf8'));
+  assert.equal((await browser(f).call('/api/health')).response.status, 503);
+  ops.exec(readFileSync(new URL('../migrations/ops/0009_intake_management.sql', import.meta.url), 'utf8'));
+  assert.equal((await browser(f).call('/api/health')).response.status, 503);
+  ops.exec(readFileSync(new URL('../migrations/ops/0010_publication_schedule.sql', import.meta.url), 'utf8'));
   assert.deepEqual((await browser(f).call('/api/health')).body, { status: 'ok', stage: 5 });
 });
 

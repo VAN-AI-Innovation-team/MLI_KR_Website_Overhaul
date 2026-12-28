@@ -110,7 +110,13 @@ Cloudflare 토큰 재사용 감지는 전파 지연 중 동시에 성공할 수 
 
 관리자 진입은 [2단계 가이드](authentication.md)를 따릅니다. PATCH의 `X-CSRF-Token`에는 `/api/admin/session`이 반환한 **관리자 CSRF**를 넣습니다. 회원 CSRF를 대신 넣으면 거부합니다.
 
-목록 쿼리는 `status`, `type`, `assignedAdminId`(운영자 UUID 또는 `unassigned`), `limit`(기본 20·최대 100), `offset`(기본 0·최대 10000)만 허용합니다. 중복·알 수 없는 쿼리는 거부합니다. 목록에는 번호·유형·신청자 이름·상태·담당자·후속 시각·버전·처리시각을 반환하며, 연락처와 원문·메모는 상세에서만 반환합니다. 정렬은 `createdAt DESC, id DESC`이고 필터 적용 전체 건수 `total`을 함께 제공합니다.
+`GET /api/admin/dashboard`는 한국시간 기준 오늘 접수, 신규·미처리·회신 대기·제안·확정 상담과 신규 문의 수, 최신 상담 5건, 기능 제한 여부를 반환합니다. `/api/contacts`와 `/api/admin/contacts`는 기존 `inquiries` 경로와 같은 저장소와 권한을 사용합니다.
+
+목록 필터는 `status`, `type`, `assignedAdminId`(운영자 UUID 또는 `unassigned`), `important=1`, `from`과 `to`(한국시간 YYYY-MM-DD, 양끝 포함 최대 366일)입니다. 상담은 `queue=unprocessed`(신규·검토 중·추가 정보 요청)와 `queue=waiting`(미처리 중 연락 완료 표시가 없는 건)도 지원합니다. `limit`은 기본 20·최대 100, `offset`은 기본 0·최대 10000입니다. 중복·알 수 없는 쿼리는 거부합니다. 정렬은 `createdAt DESC, id DESC`이고 필터 적용 전체 건수 `total`을 함께 제공합니다.
+
+접수번호·이름·이메일 부분 검색은 `POST /api/admin/consultations/search` 또는 `POST /api/admin/contacts/search`에 관리자 CSRF와 JSON 본문 `{"q":"검색어"}`를 보냅니다. 일반 목록 필터만 URL로 전달합니다. 목록에는 번호·유형·신청자 이름·상태·담당자·후속 시각·중요 표시·연락 시각·버전·처리시각을 반환하며, 연락처와 원문·메모는 상세에서만 반환합니다.
+
+`0009_intake_management.sql` 적용 후 PATCH에서 `important`와 `contacted`를 불리언으로 변경할 수 있습니다. 연락 완료는 최초 표시 시각을 `contactedAt`으로 보존하고 해제하면 비웁니다. 표시만 바뀌며 외부 메일을 보내지 않습니다.
 
 모든 PATCH는 상세 또는 목록에서 읽은 현재 `version`과 하나 이상의 변경 필드를 포함해야 합니다.
 

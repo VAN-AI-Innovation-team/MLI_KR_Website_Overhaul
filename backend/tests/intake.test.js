@@ -113,6 +113,22 @@ async function submit(f, kind = 'consultations', body = input(kind), options = {
 
 const count = (f, table) => f.ops.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
 
+test('intake pause does not create a receipt or block authorized access to earlier submissions', async t => {
+  const f = await fixture(t);
+  f.env.PAUSE_COMMUNITY_WRITES = 'true';
+  assert.equal((await submit(f)).response.status, 201);
+  const admin = await f.admin();
+  f.env.PAUSE_INTAKE = 'true';
+  for (const kind of ['consultations','inquiries']) {
+    const result = await submit(f,kind);
+    assert.equal(result.response.status,503);
+    assert.ok(!result.body.receiptNumber);
+  }
+  assert.equal((await f.call('/api/admin/dashboard',admin)).body.paused.intake,true);
+  assert.equal((await f.call('/api/admin/consultations',admin)).body.total,1);
+  assert.equal(f.state.calls.length,1);
+});
+
 test('intake config and anonymous submission do not depend on Google login configuration', async t => {
   const f = await fixture(t);
   delete f.env.GOOGLE_CLIENT_ID;
@@ -454,6 +470,93 @@ test('inquiry workflows and audit visibility follow their own statuses and role 
   assert.equal(events.body.items.filter(item => item.nextState === 'completed').length, 1);
 });
 
+test('dashboard is role-scoped, uses Seoul calendar boundaries and returns only the five latest summaries', async t => {
+  const f = await fixture(t);
+  f.state.now = Date.parse('2026-12-01T15:00:00Z') / 1000;
+  for (let i = 0; i < 7; i++) {
+    const body = input('consultations', { email: 'person' + i + '@example.invalid', name: '테스트 ' + i });
+    assert.equal((await submit(f, 'consultations', body)).response.status, 201);
+    f.state.now++;
+  }
+  const contact = await submit(f, 'contacts', input('inquiries'));
+  assert.equal(contact.response.status, 201);
+  const url = '/api/admin/dashboard';
+  assert.equal((await f.call(url)).response.status, 401);
+  assert.equal((await f.call(url, await f.admin('editor'))).response.status, 403);
+  const admin = await f.admin();
+  const first = await f.call(url, admin);
+  assert.equal(first.response.headers.get('cache-control'), 'no-store');
+  assert.equal(first.body.today, '2026-12-02');
+  assert.deepEqual(first.body.counts, { today: 7, new: 7, unprocessed: 7, waiting: 7, proposed: 0, confirmed: 0, newContacts: 1 });
+  assert.deepEqual(first.body.recent.map(r => r.name), [6,5,4,3,2].map(n => '테스트 ' + n));
+  assert.ok(!JSON.stringify(first.body).includes('@example.invalid'));
+  assert.equal((await f.call('/api/admin/contacts', admin)).body.total, 1);
+  const id = first.body.recent[0].id;
+  const path = '/api/admin/consultations/' + id;
+  const update = { version: 1, status: 'reviewing', important: true, contacted: true, assignedAdminId: admin.id, internalNote: 'private-note' };
+  assert.equal((await f.call(path, { ...admin, method: 'PATCH', body: { ...update, contacted: 'yes' } })).response.status, 400);
+  assert.equal((await f.call(path, { ...admin, method: 'PATCH', body: update })).response.status, 200);
+  const detail = (await f.call(path, admin)).body;
+  assert.equal(detail.item.important, 1);
+  assert.equal(detail.item.contactedAt, f.state.now);
+  assert.equal(detail.history.length, 2);
+  assert.deepEqual(detail.history[0].changes.assignedAdminId, { before: null, after: admin.id });
+  assert.deepEqual(detail.history[0].changes.important, { before: 0, after: 1 });
+  assert.ok(!JSON.stringify(detail.history).includes('private-note'));
+  assert.deepEqual((await f.call(url, admin)).body.counts, { ...first.body.counts, new: 6, waiting: 6 });
+  assert.equal((await f.call('/api/admin/consultations?queue=waiting', admin)).body.total, 6);
+  assert.equal((await f.call('/api/admin/consultations?important=1', admin)).body.total, 1);
+  f.state.now += 86400;
+  assert.equal((await f.call(url, admin)).response.status, 401);
+  assert.equal((await f.call(url, await f.admin())).body.counts.today, 0);
+});
+
+test('inbox pages contain 20 distinct latest records and latest five match the dashboard', async t => {
+  const f = await fixture(t);
+  for (let i = 0; i < 24; i++) {
+    const id = crypto.randomUUID();
+    insert(f.ops,'consultations',{ id, receipt_number: 'C-PAGE-' + i, idempotency_key: id, request_hash: 'b'.repeat(64),
+      name: '시연 신청자 ' + i, email: 'sample' + i + '@example.invalid', consultation_type: 'organization', topic: '테스트',
+      privacy_consent_version:'test', privacy_consented_at:f.state.now-i, created_at:f.state.now-i });
+  }
+  const admin = await f.admin();
+  const latest = (await f.call('/api/admin/dashboard',admin)).body.recent;
+  const first = (await f.call('/api/admin/consultations',admin)).body;
+  const second = (await f.call('/api/admin/consultations?offset=20',admin)).body;
+  assert.equal(first.total,24);
+  assert.equal(first.items.length,20);
+  assert.equal(second.items.length,4);
+  assert.deepEqual(first.items.slice(0,5),latest);
+  assert.deepEqual([...first.items,...second.items].map(row=>row.receiptNumber),Array.from({length:24},(_,i)=>'C-PAGE-' + i));
+});
+
+test('private inbox search requires admin CSRF, literal matches and correct date ranges', async t => {
+  const f = await fixture(t);
+  f.state.now = Date.parse('2026-01-01T14:59:59Z') / 1000;
+  const before = await submit(f);
+  f.state.now++;
+  const second = await submit(f, 'consultations', input('consultations', { name: '둘째', email: 'second@example.invalid' }));
+  const admin = await f.admin();
+  const base = '/api/admin/consultations';
+  const search = (q, suffix = '', actor = admin) => f.call(base + '/search' + suffix, { ...actor, method: 'POST', body: { q } });
+  assert.equal((await search('신청자', '', {})).response.status, 401);
+  assert.equal((await search('신청자', '', { cookies: admin.cookies })).response.status, 403);
+  assert.equal((await search('신청자', '', await f.admin('moderator'))).response.status, 403);
+  assert.equal((await search('신청자')).body.items[0].receiptNumber, before.body.receiptNumber);
+  assert.equal((await search('SECOND@EXAMPLE.INVALID')).body.items[0].name, '둘째');
+  assert.equal((await search(second.body.receiptNumber)).body.total, 1);
+  assert.equal((await search('%')).body.total, 0);
+  assert.equal((await search('상담 원문')).body.total, 0);
+  const result = (await search('example.invalid', '?from=2026-01-02&to=2026-01-02')).body;
+  assert.equal(result.items[0].name, '둘째');
+  assert.equal(result.total, 1);
+  assert.equal(result.limit, 20);
+  for (const suffix of ['?to=2026-01-02', '?from=2026-02-29&to=2026-03-01', '?from=2026-01-02&to=2026-01-01',
+    '?from=2020-01-01&to=2026-01-01','?q=personal','?queue=invalid']) {
+    assert.equal((await f.call(base + suffix, admin)).response.status, 400, suffix);
+  }
+});
+
 test('stage 3 migration preserves an existing stage 2 intake and health requires the new protection table', async t => {
   const f = await fixture(t);
   const old = database(t, 'ops', '0005_auth_session_indexes.sql');
@@ -467,6 +570,10 @@ test('stage 3 migration preserves an existing stage 2 intake and health requires
   assert.equal((await f.call('/api/health')).response.status, 503);
   old.exec(readFileSync(new URL('../migrations/ops/0007_editorial_workflow.sql', import.meta.url), 'utf8'));
   old.exec(readFileSync(new URL('../migrations/ops/0008_guide.sql', import.meta.url), 'utf8'));
+  assert.equal((await f.call('/api/health')).response.status, 503);
+  old.exec(readFileSync(new URL('../migrations/ops/0009_intake_management.sql', import.meta.url), 'utf8'));
+  assert.equal((await f.call('/api/health')).response.status, 503);
+  old.exec(readFileSync(new URL('../migrations/ops/0010_publication_schedule.sql', import.meta.url), 'utf8'));
   assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 5 });
   assert.deepEqual(old.prepare('PRAGMA foreign_key_check').all(), []);
 });

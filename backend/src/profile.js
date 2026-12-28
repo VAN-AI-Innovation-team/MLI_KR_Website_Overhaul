@@ -44,10 +44,13 @@ export async function ownActivity(request, env, member, kind) {
   ` : `
     SELECT c.id, c.post_id, c.status, c.version, c.created_at, c.updated_at,
       CASE WHEN c.status <> 'deleted' THEN c.body END AS body,
-      CASE WHEN p.status = 'published' THEN p.slug END AS post_slug,
-      CASE WHEN p.status = 'published' THEN 'public' ELSE 'unavailable' END AS post_visibility,
+      CASE WHEN p.status = 'published' AND p.comments_enabled = 1 AND t.status = 'approved' THEN t.title END AS post_title,
+      CASE WHEN p.status = 'published' AND p.comments_enabled = 1 THEN p.board_type END AS board_type,
+      CASE WHEN p.status = 'published' AND p.comments_enabled = 1 THEN p.slug END AS post_slug,
+      CASE WHEN p.status = 'published' AND p.comments_enabled = 1 AND t.status = 'approved' THEN 'public' ELSE 'unavailable' END AS post_visibility,
       CASE WHEN c.status <> 'deleted' THEN c.public_moderation_reason END AS moderation_reason
     FROM comments c JOIN posts p ON p.id = c.post_id
+    LEFT JOIN post_translations t ON t.post_id = p.id AND t.locale = p.original_language
     WHERE c.author_id = ? ORDER BY c.created_at DESC, c.id DESC LIMIT ? OFFSET ?
   `;
   const parameters = kind === 'posts'

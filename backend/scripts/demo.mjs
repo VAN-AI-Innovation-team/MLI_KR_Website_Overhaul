@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { createLocalAuthRuntime } from "./local-auth-runtime.mjs";
-import { projectPost } from '../src/publication.js';
+import { projectComment, projectPost } from '../src/publication.js';
+import { runScheduledPublications } from '../src/editorial-admin.js';
 import { demoGuideResponse, renderGuidePage, seedGuide } from './guide-demo.mjs';
 
 export const DEMO_CODE = "MLI-DEMO-ADMIN-2026-LOCAL-ONLY-123456";
@@ -46,10 +47,11 @@ const FILES = {
   '/guide-admin.js': ['guide-admin.js', 'text/javascript; charset=utf-8'],
   '/guide-preview.css': ['guide-preview.css', 'text/css; charset=utf-8'],
   '/guide-preview.js': ['guide-preview.js', 'text/javascript; charset=utf-8'],
+  '/guide-stream.js': ['guide-stream.js', 'text/javascript; charset=utf-8'],
   '/guide-copy.js': ['guide-copy.js', 'text/javascript; charset=utf-8'],
 };
 
-async function seed(runtime) {
+async function seed(runtime, website) {
   const now = Math.floor(Date.now() / 1000);
   for (const account of ACCOUNTS) {
     const userId = crypto.randomUUID();
@@ -62,7 +64,7 @@ async function seed(runtime) {
         )
         .bind(
           userId,
-          account.nickname,
+          website ? ({ member: 'MLI 회원', other: '하늘', operator: 'MLI 운영자' })[account.key] : account.nickname,
           runtime.policies.termsVersion,
           runtime.policies.privacyVersion,
           now,
@@ -91,7 +93,8 @@ async function seed(runtime) {
           `INSERT INTO post_translations (post_id, locale, title, body)
         VALUES (?, 'ko', ?, ?)`,
         )
-        .bind(postId, `${account.label}의 리더십 탐색 기록`, "test"),
+        .bind(postId, website ? '회의에서 모두의 의견을 듣는 방법' : `${account.label}의 리더십 탐색 기록`,
+          website ? '이번 주에는 회의를 시작하기 전에 각자 생각을 정리할 시간을 가졌습니다. 평소보다 다양한 의견을 들을 수 있었어요.' : 'test'),
       runtime.ops
         .prepare(
           `INSERT INTO comments (id, post_id, author_id, body, created_at, updated_at)
@@ -101,7 +104,8 @@ async function seed(runtime) {
           crypto.randomUUID(),
           postId,
           userId,
-          `${account.label} test`,
+          account.key === "other" ? "저는 회의 전에 질문을 미리 공유해 봤어요." :
+            website ? '다음에는 글로 의견을 나누는 시간도 가져보려고 합니다.' : `${account.label} test`,
           now,
           now,
         ),
@@ -120,7 +124,7 @@ async function seed(runtime) {
   await runtime.ops.batch([
     runtime.ops.prepare(`INSERT INTO posts
       (id, board_type, author_id, slug, status, is_pinned, comments_enabled, published_at, created_at, updated_at)
-      VALUES (?, 'notice', ?, 'demo-welcome', 'published', 1, 1, ?, ?, ?)`)
+      VALUES (?, 'notice', ?, 'demo-welcome', 'published', 1, 0, ?, ?, ?)`)
       .bind(publicId, operator.user_id, now, now, now),
     runtime.ops.prepare(`INSERT INTO post_translations (post_id, locale, title, summary, body, status, reviewed_by, approved_at, updated_at)
       VALUES (?, 'ko', '함께 배우는 리더십, MLI 커뮤니티에 오신 것을 환영합니다',
@@ -137,12 +141,19 @@ async function seed(runtime) {
   ]);
   const publicPosts = await runtime.ops.prepare("SELECT * FROM posts WHERE status = 'published'").all();
   for (const post of publicPosts.results) await projectPost({ OPS_DB: runtime.ops, CONTENT_DB: runtime.content }, post);
+  const comments = await runtime.ops.prepare(`SELECT c.* FROM comments c JOIN posts p ON p.id = c.post_id
+    WHERE p.status = 'published' AND p.comments_enabled = 1 AND c.status = 'published'`).all();
+  for (const comment of comments.results) await projectComment({ OPS_DB: runtime.ops, CONTENT_DB: runtime.content }, comment);
   await seedGuide(runtime, operator.user_id, now);
+  const receipt = (prefix, created) => {
+    const date = new Date(created * 1000).toISOString().slice(0, 10).replaceAll('-', '');
+    return `${prefix}-${date}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
+  };
   const samples = [
-    { name: '김민지 (예시)', type: 'individual', status: 'new', topic: '처음 팀장을 맡았습니다. 팀원의 강점을 발견하고 업무를 배분하는 방법을 상담하고 싶습니다.', organization: null, age: 600 },
-    { name: '박서연 (예시)', type: 'organization', status: 'reviewing', topic: '구성원 20명을 위한 강점 기반 리더십 워크숍을 준비하고 있습니다. 프로그램과 진행 방식을 논의하고 싶습니다.', organization: '함께성장 팀 (예시)', age: 3600 },
-    { name: '최도윤 (예시)', type: 'organization', status: 'proposed', topic: '신임 리더 온보딩 프로그램에 강점 진단과 코칭을 도입하려고 합니다. 가능한 일정과 구성을 문의합니다.', organization: '내일교육 (예시)', age: 86400 },
-    { name: '이준호 (예시)', type: 'other', status: 'confirmed', topic: '커리어 전환 과정에서 나의 강점을 정리하고, 앞으로의 리더십 방향을 함께 점검하고 싶습니다.', organization: null, age: 172800 },
+    { name: '김○지', type: 'individual', status: 'new', topic: '처음 팀장을 맡았습니다. 팀원의 강점을 발견하고 업무를 배분하는 방법을 상담하고 싶습니다.', organization: null, age: 600 },
+    { name: '박○연', type: 'organization', status: 'reviewing', topic: '구성원 20명을 위한 강점 기반 리더십 워크숍을 준비하고 있습니다. 프로그램과 진행 방식을 논의하고 싶습니다.', organization: '함께성장 팀', age: 3600 },
+    { name: '최○윤', type: 'organization', status: 'proposed', topic: '신임 리더 온보딩 프로그램에 강점 진단과 코칭을 도입하려고 합니다. 가능한 일정과 구성을 문의합니다.', organization: '내일교육', age: 86400 },
+    { name: '이○호', type: 'other', status: 'confirmed', topic: '커리어 전환 과정에서 나의 강점을 정리하고, 앞으로의 리더십 방향을 함께 점검하고 싶습니다.', organization: null, age: 172800 },
   ];
   for (const [index, sample] of samples.entries()) {
     const id = crypto.randomUUID();
@@ -152,10 +163,10 @@ async function seed(runtime) {
         preferred_time_1, preferred_timezone, preferred_mode, privacy_consent_version, privacy_consented_at,
         status, assigned_admin_id, internal_note, confirmed_time, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, '010-0000-0000', ?, ?, ?, ?, 'Asia/Seoul', 'online', ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(id, `C-DEMO-${String(index + 1).padStart(3, '0')}`, crypto.randomUUID(), 'a'.repeat(64), sample.name,
+        .bind(id, receipt('C', now - sample.age), crypto.randomUUID(), 'a'.repeat(64), sample.name,
           `sample${index + 1}@example.invalid`, sample.type, sample.topic, sample.organization, now + (index + 2) * 86400,
           runtime.intakePrivacyVersion, now - sample.age, sample.status, index ? operator.user_id : null,
-          index ? '시연용 메모입니다. 신청 내용을 확인하고 다음 일정을 준비해 주세요.' : '',
+          index ? '신청 내용을 확인하고 다음 일정을 준비해 주세요.' : '',
           sample.status === 'confirmed' ? now + 5 * 86400 : null, now - sample.age, now - sample.age),
       runtime.ops.prepare(`INSERT INTO audit_events (id, actor_kind, action, target_type, target_id, next_state, request_id, created_at)
         VALUES (?, 'system', 'intake.demo_seeded', 'consultation', ?, ?, ?, ?)`)
@@ -163,15 +174,15 @@ async function seed(runtime) {
     ]);
   }
   for (const [index, inquiry] of [
-    { name: '정하늘 (예시)', type: 'partnership', message: '청년 리더십 교육 프로그램의 공동 운영을 제안하고 싶습니다.', status: 'new' },
-    { name: '윤지수 (예시)', type: 'research', message: '강점 기반 리더십 관련 연구 자료와 협업 가능 여부를 문의합니다.', status: 'reviewing' },
+    { name: '정○늘', type: 'partnership', message: '청년 리더십 교육 프로그램의 공동 운영을 제안하고 싶습니다.', status: 'new' },
+    { name: '윤○수', type: 'research', message: '강점 기반 리더십 관련 연구 자료와 협업 가능 여부를 문의합니다.', status: 'reviewing' },
   ].entries()) {
     const id = crypto.randomUUID();
     await runtime.ops.batch([
       runtime.ops.prepare(`INSERT INTO inquiries (id, receipt_number, idempotency_key, request_hash, inquiry_type, name, email,
         message, privacy_consent_version, privacy_consented_at, status, created_at, updated_at)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-        .bind(id, `I-DEMO-${String(index + 1).padStart(3, '0')}`, crypto.randomUUID(), 'b'.repeat(64), inquiry.type,
+        .bind(id, receipt('I', now - 1800 - index * 3600), crypto.randomUUID(), 'b'.repeat(64), inquiry.type,
           inquiry.name, `contact${index + 1}@example.invalid`, inquiry.message, runtime.intakePrivacyVersion,
           now - 1800 - index * 3600, inquiry.status, now - 1800 - index * 3600, now - 1800 - index * 3600),
       runtime.ops.prepare(`INSERT INTO audit_events (id, actor_kind, action, target_type, target_id, next_state, request_id, created_at)
@@ -181,12 +192,12 @@ async function seed(runtime) {
   }
 }
 
-async function requestBody(request) {
+async function requestBody(request, maxSize = 512_000) {
   let size = 0;
   const chunks = [];
   for await (const chunk of request) {
     size += chunk.length;
-    if (size > 512_000)
+    if (size > maxSize)
       throw Object.assign(new Error("BODY_TOO_LARGE"), { status: 413 });
     chunks.push(chunk);
   }
@@ -201,7 +212,9 @@ function sendJson(response, status, body) {
   response.end(JSON.stringify(body));
 }
 
-export async function startDemoServer({ port = 8788, guide = { generate: demoGuideResponse }, cookiePrefix = 'mli_demo_' } = {}) {
+export async function startDemoServer({
+  port = 8788, guide = { generate: demoGuideResponse }, cookiePrefix = 'mli_demo_', siteFiles, siteLogin, adminCode = DEMO_CODE,
+} = {}) {
   let runtime;
   let origin;
   const server = createServer(async (request, response) => {
@@ -219,22 +232,23 @@ export async function startDemoServer({ port = 8788, guide = { generate: demoGui
         "Content-Security-Policy",
         "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
       );
-      if (Object.hasOwn(FILES, url.pathname) && request.method === "GET") {
-        const [name, mimeType] = FILES[url.pathname];
-        const content = await readFile(
-          new URL(`../demo/${name}`, import.meta.url),
-        );
-        response.writeHead(200, { "Content-Type": mimeType });
-        return response.end(content);
-      }
       if (request.method === 'GET' || request.method === 'HEAD') {
-        const page = renderGuidePage(url.pathname, origin);
+        const file = siteFiles ? await siteFiles.get(url.pathname)
+          : Object.hasOwn(FILES, url.pathname) ? FILES[url.pathname] : undefined;
+        if (file) {
+          const [name, mimeType] = file;
+          const path = name instanceof URL ? name : new URL(`../demo/${name}`, import.meta.url);
+          const content = request.method === 'HEAD' ? undefined : await readFile(path);
+          response.writeHead(200, { 'Content-Type': mimeType });
+          return response.end(content);
+        }
+        const page = siteFiles ? null : renderGuidePage(url.pathname, origin);
         if (page !== null) {
           response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
           return response.end(request.method === 'HEAD' ? undefined : page);
         }
       }
-      if (url.pathname === "/demo/config" && request.method === "GET") {
+      if (!siteFiles && url.pathname === "/demo/config" && request.method === "GET") {
         return sendJson(response, 200, {
           mode: "local-test",
           accounts: ACCOUNTS.map(({ key, label, role }) => ({
@@ -242,11 +256,18 @@ export async function startDemoServer({ port = 8788, guide = { generate: demoGui
             label,
             role,
           })),
-          demoAdminCode: DEMO_CODE,
+          demoAdminCode: adminCode,
           stage: 5,
         });
       }
-      if (url.pathname === "/demo/credential" && request.method === "POST") {
+      const localLogin = siteFiles && url.pathname === '/api/auth/local';
+      let loginBody;
+      if (siteFiles && url.pathname === '/api/auth/google') {
+        return sendJson(response, 404, { error: 'NOT_FOUND' });
+      }
+      if (localLogin || (!siteFiles && url.pathname === "/demo/credential" && request.method === "POST")) {
+        if (request.method !== 'POST') return sendJson(response, 405, { error: 'METHOD_NOT_ALLOWED' });
+        if (url.search) return sendJson(response, 400, { error: 'INVALID_INPUT' });
         if (request.headers.origin !== origin)
           return sendJson(response, 403, { error: "ORIGIN_FORBIDDEN" });
         if (
@@ -256,29 +277,40 @@ export async function startDemoServer({ port = 8788, guide = { generate: demoGui
         }
         let body;
         try {
-          body = JSON.parse((await requestBody(request)).toString("utf8"));
+          body = JSON.parse((await requestBody(request, 4096)).toString("utf8"));
         } catch (error) {
           if (error.status) throw error;
           return sendJson(response, 400, { error: "INVALID_JSON" });
         }
-        const account = ACCOUNTS.find(
-          (account) => account.key === body?.account,
-        );
-        if (
-          !account ||
-          typeof body.nonce !== "string" ||
-          !/^[A-Za-z0-9_-]{43}$/.test(body.nonce)
-        ) {
-          return sendJson(response, 400, { error: "DEMO_ACCOUNT_INVALID" });
+        const token = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+        if (!token(body?.nonce)) return sendJson(response, 400, { error: 'INVALID_INPUT' });
+        let key = body.account;
+        if (localLogin) {
+          if (!token(body.csrfToken) || Object.keys(body).some(k => !['username','password','nonce','csrfToken'].includes(k))) {
+            return sendJson(response, 400, { error: 'INVALID_INPUT' });
+          }
+          const result = await siteLogin(body);
+          if (result.retry) {
+            response.setHeader('Retry-After', String(result.retry));
+            return sendJson(response, 429, { error: 'LOGIN_RATE_LIMITED' });
+          }
+          if (!result.key) return sendJson(response, 401, { error: 'INVALID_LOGIN' });
+          key = result.key;
         }
+        const account = ACCOUNTS.find(account => account.key === key);
+        if (!account) return sendJson(response, 400, { error: 'DEMO_ACCOUNT_INVALID' });
         const credential = await runtime.issueCredential({
           subject: account.subject,
           email: `${account.key}@example.invalid`,
           nonce: body.nonce,
         });
-        return sendJson(response, 200, { credential });
+        if (!localLogin) return sendJson(response, 200, { credential });
+        // Only the internal identity proof reaches the Worker. It checks the nonce,
+        // one-time challenge cookie and CSRF token before rotating the session.
+        url.pathname = '/api/auth/google';
+        loginBody = JSON.stringify({ credential, csrfToken: body.csrfToken });
       }
-      if (url.pathname === "/demo/state" && request.method === "GET") {
+      if (!siteFiles && url.pathname === "/demo/state" && request.method === "GET") {
         const now = Math.floor(Date.now() / 1000);
         const [opsTables, publicTables, views, users, members, admins, audits] =
           await Promise.all([
@@ -347,7 +379,7 @@ export async function startDemoServer({ port = 8788, guide = { generate: demoGui
         if (cookies.length) headers.set("Cookie", cookies.join("; "));
         const body = ["GET", "HEAD"].includes(request.method)
           ? undefined
-          : await requestBody(request);
+          : loginBody ?? await requestBody(request);
         const result = await runtime.simulator.dispatchFetch(url.href, {
           method: request.method,
           headers,
@@ -387,20 +419,35 @@ export async function startDemoServer({ port = 8788, guide = { generate: demoGui
   try {
     runtime = await createLocalAuthRuntime({
       origin,
-      adminCode: DEMO_CODE,
+      adminCode,
       adminSubjects: ["demo-operator"],
       intake: true,
-      guide: guide ? { ...guide, hasPage: path => renderGuidePage(path, origin) !== null } : null,
+      guide: guide ? { ...guide, hasPage: path => siteFiles ? siteFiles.has(path) : renderGuidePage(path, origin) !== null } : null,
     });
-    await seed(runtime);
+    await seed(runtime, Boolean(siteFiles));
+    if (siteFiles) {
+      const names = {
+        ko: ['로그인', '관리자 입장'], en: ['Sign in', 'Administrator sign-in'], 'zh-CN': ['登录','管理员入口'],
+        es: ['Iniciar sesión','Entrada de operador'], fr: ['Connexion','Accès administrateur'], ja: ['ログイン','管理者ログイン'],
+      };
+      await runtime.content.batch(Object.entries(names).flatMap(([locale, labels]) =>
+        ['login','admin_entry'].map((key, index) => runtime.content.prepare(`INSERT INTO route_registry
+          (id, route_key, locale, path, label, description, is_active) VALUES (?, ?, ?, ?, ?, ?, 1)`)
+          .bind(crypto.randomUUID(), key, locale, '/' + locale.toLowerCase() + '/' + key.replace('_', '-'), labels[index], labels[index]))));
+    }
   } catch (error) {
     await new Promise((resolveClose) => server.close(resolveClose));
     await runtime?.dispose();
     throw error;
   }
+  const timer = siteFiles && setInterval(() => {
+    runScheduledPublications({ OPS_DB: runtime.ops, CONTENT_DB: runtime.content, ADMIN_GOOGLE_SUBJECTS: 'demo-operator' },
+      Math.floor(Date.now()/1000)).catch(() => console.warn('Scheduled publication check failed'));
+  }, 60000);
   return {
     origin,
     async close() {
+      clearInterval(timer);
       server.closeAllConnections();
       await new Promise((resolveClose) => server.close(resolveClose));
       await runtime.dispose();

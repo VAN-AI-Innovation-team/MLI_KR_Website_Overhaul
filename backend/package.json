@@ -10,6 +10,8 @@
     "dev": "wrangler dev --local --ip 127.0.0.1",
     "demo": "wrangler deploy --dry-run --outdir .build && node scripts/demo.mjs",
     "demo:stage5": "npm run demo -- --port 8790",
+    "demo:site": "npm --prefix ../frontend run build && wrangler deploy --dry-run --outdir .build && node scripts/website-demo.mjs",
+    "test:site": "npm --prefix ../frontend run build && wrangler deploy --dry-run --outdir .build && node scripts/website-smoke.mjs",
     "db:migrate:local": "node scripts/migrate-local.mjs",
     "admin:grant:local": "node scripts/grant-admin-local.mjs",
     "auth:hash-code": "node scripts/hash-admin-code.mjs",

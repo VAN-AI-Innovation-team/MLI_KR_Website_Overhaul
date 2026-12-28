@@ -1,5 +1,13 @@
 # MLI 백엔드 통합 · 1–5단계
 
+## 기획안 9~11장과 통합 홈페이지
+
+이 폴더에서 `npm.cmd run demo:site`로 [React 홈페이지](http://127.0.0.1:8793/)와 Worker를 함께 실행합니다. [시연 순서와 운영 전 검수](../README.md)를 참고하세요. `npm.cmd run test:site`는 독립된 테스트 서버로 사이트 경로와 권한·상담 흐름을 검증합니다. 아래 단계별 데모는 개별 API를 확인할 때 사용합니다.
+
+임시 시연 DB에는 마이그레이션이 자동 적용됩니다. 기존 개발용 로컬 DB는 `npm.cmd run db:migrate:local`로 OPS의 `0009_intake_management.sql`(중요·연락 완료 표시와 필터)과 `0010_publication_schedule.sql`(발행 시각·예약자)을 포함해 갱신합니다. [신청함](docs/intake.md)과 [예약 발행](docs/editorial.md)을 참고하세요. 시연에서 사용하는 예시 계정·모델 응답과 운영 서비스 연결을 구분합니다.
+
+## 단계별 개발 기록
+
 MLI 한국지부 홈페이지 기획안의 DB 기반에 Google 로그인, 서버 세션, 회원 본인 정보·활동 조회, 관리자 인증과 상담·Contact 접수·관리 API를 연결했습니다. 회원·상담·게시물의 원본을 보관하는 `mli-ops`와 공개용 복사본을 보관하는 `mli-content`를 분리했습니다.
 
 1단계 DB 구조, 2단계 인증과 3단계 접수는 같은 `backend/` 프로젝트에서 실행합니다. 2단계 인증 마이그레이션에 이어 `0006_intake_protection.sql`을 추가해 접수 토큰 재사용을 막습니다. 기존 로컬 DB도 `npm.cmd run db:migrate:local`로 기존 데이터를 유지하며 추가 구조를 적용할 수 있습니다.
@@ -11,6 +19,10 @@ MLI 한국지부 홈페이지 기획안의 DB 기반에 Google 로그인, 서버
 3단계 API와 입력·동의·Turnstile 설정, 상태 전이·관리 권한은 [상담·Contact 연동 가이드](docs/intake.md)를 확인합니다. 비회원 접수는 Google OAuth와 별개로 동작하며 `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY`, `INTAKE_PRIVACY_VERSION`이 필요합니다. 선택 마케팅 동의와 보유 일수는 확정한 정책이 있을 때만 설정합니다.
 
 ## 로컬 데모
+
+**홈페이지 통합 시연**은 이 폴더에서 `npm.cmd run demo:site`를 실행한 뒤 [React 홈](http://127.0.0.1:8793/)을 엽니다. 모든 기능을 같은 화면과 세션에서 사용할 수 있습니다. `npm.cmd run test:site`로 최신 브랜치의 통합 빌드, 이전 주소 연결, 언어별 경로, 비회원 접근 제한을 확인합니다. [시연 순서](../README.md)를 참고하세요.
+
+### 개발용 개별 데모
 
 5단계 [AI 가이드](http://127.0.0.1:8790/stage5)는 `npm.cmd run demo:stage5`로 실행합니다. 승인 자료·길찾기·스트리밍·다국어 화면과 [자료 검수](http://127.0.0.1:8790/stage5/admin)를 확인할 수 있습니다. [5단계 API와 운영 설정](docs/guide.md)을 참고하세요.
 

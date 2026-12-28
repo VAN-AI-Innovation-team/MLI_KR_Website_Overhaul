@@ -270,9 +270,11 @@ action(async () => {
   $("test-panel").hidden = !testMode;
   if (testMode) {
     $("google-placeholder").hidden = true;
-    $("google-link").hidden = false;
-    $("setup-note").textContent =
-      "실제 Google 계정 로그인은 위 링크에서 확인합니다.";
+    const website = location.pathname === "/login";
+    $("google-link").hidden = website;
+    $("setup-note").textContent = website
+      ? "테스트 계정으로 로그인하면 홈페이지와 게시판에서 같은 계정을 사용합니다."
+      : "실제 Google 계정 로그인은 위 링크에서 확인합니다.";
     await currentUser();
     return;
   }

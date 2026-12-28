@@ -1,0 +1,108 @@
+/*
+  디자인 토큰 (frontend/frontend.md 3장 기준)
+  색: 기획안 7-1 값을 기준으로 한다 (FD-01 결정).
+  표시: [제안] = 기획안의 시작값, 실측·대비 검사 후 조정한다.
+*/
+
+:root {
+  /* 색: 기획안 7-1 */
+  --color-navy: #050a14; /* Midnight Navy */
+  --color-deep-blue: #05234c; /* Deep Blue */
+  --color-warm-white: #f4f2ed; /* Warm White */
+  --color-champagne: #c8ae7d; /* Champagne: 작은 하이라이트·선·전환에서만 사용 */
+  --color-cyan: #72d7f2; /* Cyan: 빛·행동 강조 */
+
+  /* 색: 기획안 8-2 추가 제안 (7-1에 없는 역할만, 대비 검사 후 확정) */
+  --color-action-teal: #086f73; /* 밝은 바탕 위 행동 버튼 */
+  --color-slate: #344054; /* 보조 본문 */
+
+  /* 역할 이름 (컴포넌트는 이 이름만 쓴다) */
+  --surface-dark: var(--color-navy);
+  --surface-dark-raised: var(--color-deep-blue);
+  --surface-light: var(--color-warm-white);
+  --text-on-dark: var(--color-warm-white);
+  --text-on-light: var(--color-navy);
+  --text-muted-on-dark: color-mix(in srgb, var(--color-warm-white) 72%, transparent);
+  --accent-light: var(--color-cyan);
+  --accent-highlight: var(--color-champagne);
+  --line-on-dark: color-mix(in srgb, var(--color-warm-white) 18%, transparent);
+  --focus-ring: var(--color-cyan);
+
+  /* 서체: 설치 폰트 우선 (웹폰트 자체 호스팅은 FD-05 결정 후) */
+  --font-sans: "Noto Sans KR", "Malgun Gothic", "Apple SD Gothic Neo", system-ui, sans-serif;
+  --font-serif: "Noto Serif KR", Batang, Georgia, serif;
+
+  /* 글자 크기 [제안]: rem + clamp, 본문 16~18px, 모바일 입력 16px 이상 */
+  --fs-body: clamp(1rem, 0.96rem + 0.2vw, 1.125rem);
+  --fs-small: 0.875rem;
+  --fs-button: clamp(0.875rem, 0.85rem + 0.1vw, 1rem);
+  --fs-card-title: clamp(1.375rem, 1.2rem + 0.5vw, 1.625rem);
+  --fs-hero: clamp(1.875rem, 1rem + 4.5vw, 4rem); /* 30px ~ 64px */
+  --fs-input: 1rem; /* 16px 이상 유지 */
+  --lh-body: 1.6;
+
+  --fw-body: 400;
+  --fw-button: 600;
+  --fw-heading: 700;
+
+  /* 간격 [제안] */
+  --space-1: 0.25rem; /* 4 */
+  --space-2: 0.5rem; /* 8 */
+  --space-3: 0.75rem; /* 12 */
+  --space-4: 1rem; /* 16 */
+  --space-5: 1.5rem; /* 24 */
+  --space-6: 2rem; /* 32 */
+  --space-7: 3rem; /* 48 */
+  --space-8: 4rem; /* 64 */
+
+  --radius-card: 1rem; /* 16 */
+  --radius-control: 0.75rem;
+  --control-height: 3rem; /* 48 */
+
+  /* 폭 */
+  --content-max: 1200px;
+  --chat-max: 760px;
+  --gutter: var(--space-4);
+
+  /* 모션 [제안]: 화면 전환 300~500ms, 점멸·강한 흔들림 없음 */
+  --dur-fast: 150ms;
+  --dur-base: 300ms;
+  --dur-slow: 500ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+
+  /* 겹침 순서 */
+  --z-header: 20;
+  --z-bottom-bar: 20;
+  --z-menu: 30;
+
+  /* 고정 요소 높이 (본문이 가려지지 않게 여백 계산에 사용) */
+  --bottom-bar-height: 4.5rem;
+}
+
+/* 언어별 서체 (기획 6-3). 해당 서체가 설치되어 있지 않으면 시스템 서체로 대체된다 */
+:lang(en),
+:lang(es),
+:lang(fr) {
+  --font-sans: "Noto Sans", system-ui, sans-serif;
+  --font-serif: "Noto Serif", Georgia, serif;
+}
+
+:lang(zh-CN) {
+  --font-sans: "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC", "SimSun", serif;
+}
+
+:lang(ja) {
+  --font-sans: "Noto Sans JP", "Yu Gothic", "Meiryo", system-ui, sans-serif;
+  --font-serif: "Noto Serif JP", "Yu Mincho", serif;
+}
+
+/* 모션 감소 설정: 전환·애니메이션을 사실상 끈다 */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0.01ms;
+    --dur-base: 0.01ms;
+    --dur-slow: 0.01ms;
+  }
+}

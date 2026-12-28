@@ -1,4 +1,6 @@
 const $ = id => document.getElementById(id);
+const boardPages = new Map([['community', '/community/'], ['notice', '/notices/'], ['press', '/press/']]);
+const websiteBoard = [...boardPages].find(([, path]) => location.pathname.replace(/\/?$/, '/') === path)?.[0];
 const state = { demo: null, member: null, admin: null, board: '', q: '', locale: 'ko', offset: 0, history: [], next: null,
   mineOffset: 0, commentsOffset: 0, adminOffset: 0, reportsOffset: 0, jobsOffset: 0, auditOffset: 0, adminCommentsOffset: 0,
   selected: null, reviewLocale: 'ko', reader: null, commentOffset: null, editing: null, report: null, pane: 'editorial', stage: 4 };
@@ -139,6 +141,17 @@ async function loadMine() {
 }
 async function openPost(id) {
   const { item } = await api(`/api/posts/${id}?locale=${encodeURIComponent(state.locale)}`); state.reader = item;
+  if (websiteBoard && !location.hash) {
+    const path = boardPages.get(item.boardType);
+    if (path && path !== boardPages.get(websiteBoard)) {
+      location.replace(path + '?' + new URLSearchParams({ locale: state.locale, post: item.id }));
+      return;
+    }
+    const url = new URL(location.href);
+    url.searchParams.set('post', item.id);
+    url.searchParams.set('locale', state.locale);
+    history.replaceState(null, '', url);
+  }
   $('reader-category').textContent = names[item.boardType]; $('reader-title').textContent = item.title;
   $('reader-meta').textContent = `${item.authorDisplayName} · ${when(item.publishedAt)} · ${item.locale}`; $('reader-body').textContent = item.body;
   $('comment-form').hidden = !item.commentsEnabled; $('report-post').hidden = !state.member;
@@ -322,7 +335,14 @@ async function loadAudit() {
 async function refresh() { await Promise.all([loadPosts(), loadMine(), loadAdmin()]); }
 
 document.querySelectorAll('[data-close]').forEach(n => n.addEventListener('click', () => closeDialog(n.dataset.close)));
-$('reader').addEventListener('close', () => { state.reader = null; });
+$('reader').addEventListener('close', () => {
+  state.reader = null;
+  if (websiteBoard) {
+    const url = new URL(location.href);
+    url.searchParams.delete('post');
+    history.replaceState(null, '', url);
+  }
+});
 $('member-login').addEventListener('click', () => run($('member-login'), () => login('member')));
 $('operator-login').addEventListener('click', () => run($('operator-login'), () => login('operator')));
 $('logout').addEventListener('click', () => run($('logout'), async () => { await api('/api/auth/logout', { method: 'POST', csrf: state.member.csrfToken }); state.member = null; state.admin = null; state.selected = null; renderAccount(); await refresh(); message('로그아웃했습니다.'); }));
@@ -358,7 +378,21 @@ $('report-form').addEventListener('submit', event => { event.preventDefault(); c
   const result = await api('/api/reports', { method: 'POST', csrf: state.member.csrfToken, body: { ...state.report, reason: $('report-reason').value } });
   closeDialog('report-dialog'); message(result.replayed ? '이미 접수한 신고입니다.' : '신고를 접수했습니다. 운영자가 확인하겠습니다.');
 }); });
-$('board-filters').addEventListener('click', event => { const n = event.target.closest('[data-board]'); if (!n) return; state.board = n.dataset.board; state.offset = 0; state.history = []; document.querySelectorAll('[data-board]').forEach(b => b.classList.toggle('active', b === n)); run(null, loadPosts); });
+$('board-filters').addEventListener('click', event => {
+  const button = event.target.closest('[data-board]');
+  if (!button) return;
+  const board = button.dataset.board;
+  if (websiteBoard) {
+    const path = boardPages.get(board) ?? '/stage4';
+    location.href = path + '?' + new URLSearchParams({ locale: state.locale, board });
+    return;
+  }
+  state.board = board;
+  state.offset = 0;
+  state.history = [];
+  document.querySelectorAll('[data-board]').forEach(item => item.classList.toggle('active', item === button));
+  run(null, loadPosts);
+});
 $('search-form').addEventListener('submit', event => { event.preventDefault(); state.q = $('search').value.trim(); state.offset = 0; state.history = []; run(null, loadPosts); });
 $('public-locale').addEventListener('change', () => { state.locale = $('public-locale').value; state.offset = 0; state.history = []; run(null, loadPosts); });
 $('board-next').addEventListener('click', () => { if (state.next === null) return; state.history.push(state.offset); state.offset = state.next; run(null, loadPosts); });
@@ -382,9 +416,35 @@ window.addEventListener('hashchange', route);
     state.demo = demo;
     state.stage = health?.stage ?? demo?.stage ?? 4;
     $('demo-banner').hidden = !state.demo;
+    const params = new URLSearchParams(location.search);
+    const locale = params.get('locale');
+    if ([...$('public-locale').options].some(option => option.value === locale)) {
+      state.locale = locale;
+      $('public-locale').value = locale;
+    }
+    const filters = [...document.querySelectorAll('[data-board]')];
+    const board = websiteBoard ?? params.get('board');
+    if (filters.some(button => button.dataset.board === board)) {
+      state.board = board;
+      filters.forEach(button => button.classList.toggle('active', button.dataset.board === board));
+    }
+    if (websiteBoard) {
+      const title = { community: '자유게시판', notice: '공지사항', press: '보도자료' }[websiteBoard];
+      document.title = title + ' · MLI 한국지부';
+      $('community-title').textContent = title;
+      if (websiteBoard !== 'community') {
+        $('write-post').hidden = true;
+        $('community-title').nextElementSibling.textContent = websiteBoard === 'notice'
+          ? '운영 안내와 행사 소식을 확인하세요.' : '연구소가 배포한 공식 발표를 확인하세요.';
+      }
+    }
     await session();
     route();
     await refresh();
+    const initialPost = params.get('post');
+    if (websiteBoard && !location.hash && /^[a-f0-9-]{36}$/i.test(initialPost)) {
+      await run(null, () => openPost(initialPost));
+    }
   }
   catch (error) { message(error.message, true); empty($('post-list'), '서버 연결을 확인한 뒤 새로고침해 주세요.'); }
 })();

@@ -106,6 +106,83 @@ async function fixture(t) {
 }
 const count = (db, table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
 
+test('pausing community writes keeps public posts and notices available', async t => {
+  const f = await fixture(t);
+  const member = await f.actor();
+  const editor = await f.actor('editor');
+  const post = await f.publish(editor, (await f.create(member)).id);
+  await f.publish(editor, (await f.create(editor, { boardType: 'notice' }, true)).id);
+  f.env.PAUSE_COMMUNITY_WRITES = 'true';
+  for (const path of ['/api/posts','/api/posts/' + post.id + '/comments']) {
+    assert.equal((await f.call(path,{ method:'POST',actor:member,body:{title:'새 글',body:'댓글'} })).status,503);
+    assert.equal((await f.call(path)).status,200);
+  }
+  assert.equal((await f.call('/api/posts?boardType=notice')).body.items.length,1);
+  assert.equal((await f.call('/api/posts?boardType=community')).body.items.length,1);
+});
+
+test('scheduled republication restores visible replies in the same run even with other work queued', async t => {
+  const f = await fixture(t);
+  const member = await f.actor();
+  const editor = await f.actor('editor');
+  const post = await f.publish(editor, (await f.create(member)).id);
+  const path = '/api/admin/posts/' + post.id;
+  const replies = '/api/posts/' + post.id + '/comments';
+  assert.equal((await f.call(replies, { method: 'POST', actor: member, body: { body: '보존될 댓글' } })).status, 201);
+  const edit = await f.call(path, { method: 'PATCH', actor: editor, body: { version: post.version, title: '수정한 제목' } });
+  assert.equal(edit.status, 200);
+  assert.equal(count(f.content, 'published_comments'), 0);
+  const approve = await f.call(path + '/approve', { method: 'POST', actor: editor, body: { version: edit.body.item.version } });
+  assert.equal(approve.status, 200);
+  const scheduledAt = f.state.now + 90;
+  assert.equal((await f.call(path + '/schedule', { method: 'POST', actor: editor,
+    body: { version: approve.body.item.version, scheduledAt } })).status, 200);
+  for (let i = 0; i < 10; i++) {
+    insert(f.ops, 'publication_jobs', { id: crypto.randomUUID(), target_type: 'post', target_id: crypto.randomUUID(),
+      target_version: 100, operation: 'sync', available_at: scheduledAt, created_at: f.state.now, updated_at: f.state.now });
+  }
+  f.state.now = scheduledAt;
+  await createWorker({ clock: () => f.state.now }).scheduled({}, f.env);
+  assert.equal((await f.call(replies)).body.items[0].body, '보존될 댓글');
+  assert.equal(f.ops.prepare("SELECT count(*) n FROM publication_jobs WHERE status='pending'").get().n, 10);
+});
+
+test('scheduled posts are approved, version-bound, cancellable and recheck publisher rights at execution', async t => {
+  const f = await fixture(t);
+  const editor = await f.actor('editor');
+  const worker = createWorker({clock: () => f.state.now});
+  async function reserve() {
+    const item = await f.create(editor, { boardType: 'press' }, true);
+    const root = '/api/admin/posts/' + item.id;
+    const act = (action, body) => f.call(root + '/' + action, { method: 'POST', actor: editor, body });
+    const scheduledAt = f.state.now + 90;
+    assert.equal((await act('schedule',{version:1,scheduledAt})).status,409);
+    assert.equal((await act('approve',{version:1})).status,200);
+    assert.equal((await act('schedule',{version:2,scheduledAt:f.state.now})).status,400);
+    const reserved = await act('schedule',{version:2,scheduledAt});
+    assert.equal(reserved.status,200);
+    assert.equal(reserved.body.item.scheduledAt,scheduledAt);
+    return { id:item.id, act, root };
+  }
+  const onTime = await reserve(), cancelled = await reserve(), edited = await reserve();
+  assert.equal((await cancelled.act('unschedule',{version:3})).status,200);
+  const update = await f.call(edited.root,{method:'PATCH', actor:editor, body:{version:3,title:'새로운 초안'}});
+  assert.equal(update.body.item.scheduledAt,null);
+  await worker.scheduled({},f.env);
+  assert.equal((await f.call('/api/posts')).body.items.length,0);
+  f.state.now += 90;
+  await worker.scheduled({},f.env);
+  await worker.scheduled({},f.env);
+  assert.deepEqual((await f.call('/api/posts')).body.items.map(p=>p.id),[onTime.id]);
+  const blocked = await reserve();
+  f.env.ADMIN_GOOGLE_SUBJECTS = '';
+  f.state.now += 91;
+  await worker.scheduled({},f.env);
+  assert.equal((await f.call('/api/posts/' + blocked.id)).status,404);
+  assert.equal(f.ops.prepare("SELECT count(*) n FROM audit_events WHERE action='post.schedule_blocked'").get().n,1);
+  assert.equal(f.ops.prepare("SELECT count(*) n FROM audit_events WHERE action='post.scheduled_publish'").get().n,1);
+});
+
 test('member posts require origin and CSRF, start in review, and enforce ownership and field allowlists', async t => {
   const f = await fixture(t);
   const member = await f.actor();
@@ -144,6 +221,9 @@ test('official publication requires approval, publishes only approved locales an
   assert.equal(publicItem.requestedLocale, 'en');
   assert.equal(publicItem.isFallback, true);
   assert.equal(publicItem.metaTitle, '공식 공지 검색 제목');
+  assert.equal(publicItem.commentsEnabled, false);
+  assert.equal((await f.call('/api/posts?boardType=notice&q=alert')).body.items.length, 1);
+  assert.equal((await f.call('/api/admin/posts?q=리더십&reported=0', { actor: editor })).body.total, 1);
   assert.equal(publicItem.body, '<script>alert(1)</script>');
   assert.equal(publicItem.contentFormat, 'plain_text');
   for (const field of ['authorId', 'reviewedBy', 'approvedAt', 'email', 'subject', 'translations']) assert.ok(!(field in publicItem));
@@ -199,6 +279,10 @@ test('comments enforce parent visibility, ownership and optimistic versions; rep
   const comment = await f.call(`/api/posts/${post.id}/comments`, { method: 'POST', actor: member, body: { body: '첫 댓글' } });
   assert.equal(comment.status, 201, `${JSON.stringify(comment.body)} ${f.state.error}`);
   const id = comment.body.id;
+  assert.equal((await f.call('/api/posts')).body.items[0].commentCount, 1);
+  assert.equal((await f.call('/api/me/comments', { actor: member })).body.items[0].post_title, '리더십 이야기');
+  assert.equal((await f.call('/api/admin/comments', { actor: admin })).body.items[0].postTitle, '리더십 이야기');
+  assert.equal((await f.call(`/api/posts/${post.id}/comments?focus=${id}`)).body.items[0].id, id);
   assert.equal((await f.call(`/api/comments/${id}`, { method: 'PATCH', actor: other, body: { version: 1, body: '다른 수정' } })).status, 404);
   assert.equal((await f.call(`/api/comments/${id}`, { method: 'PATCH', actor: member, body: { version: 1, body: '고친 댓글' } })).status, 200);
   assert.equal((await f.call(`/api/comments/${id}`, { method: 'DELETE', actor: member, body: { version: 1 } })).status, 409);
@@ -217,6 +301,7 @@ test('comments enforce parent visibility, ownership and optimistic versions; rep
     body: { targetType: 'comment', targetId: id, version: 2, action: 'hide', reason: '운영 정책 확인' } });
   assert.equal(hidden.status, 200);
   assert.equal((await f.call(`/api/posts/${post.id}/comments`)).body.items.length, 0);
+  assert.equal((await f.call('/api/posts')).body.items[0].commentCount, 0);
   assert.equal((await f.call(`/api/comments/${id}`, { method: 'PATCH', actor: member, body: { version: 3, body: '숨김 우회' } })).status, 409);
 });
 
@@ -340,6 +425,10 @@ test('stage 4 additive migrations preserve old content, queue reconciliation and
   oldContent.exec(readFileSync(new URL('../migrations/content/0002_publication_versions.sql', import.meta.url), 'utf8'));
   assert.equal((await f.call('/api/health')).status, 503);
   oldOps.exec(readFileSync(new URL('../migrations/ops/0008_guide.sql', import.meta.url), 'utf8'));
+  assert.equal((await f.call('/api/health')).status, 503);
+  oldOps.exec(readFileSync(new URL('../migrations/ops/0009_intake_management.sql', import.meta.url), 'utf8'));
+  assert.equal((await f.call('/api/health')).status, 503);
+  oldOps.exec(readFileSync(new URL('../migrations/ops/0010_publication_schedule.sql', import.meta.url), 'utf8'));
   assert.equal((await f.call('/api/health')).status, 503);
   oldContent.exec(readFileSync(new URL('../migrations/content/0003_guide.sql', import.meta.url), 'utf8'));
   assert.deepEqual((await f.call('/api/health')).body, { status: 'ok', stage: 5 });

@@ -1,6 +1,6 @@
 const $ = selector => document.querySelector(selector);
 const state = { config: null, demo: null, view: 'consultation', kind: 'consultations', admin: null, assignees: [],
-  selected: null, items: [], total: 0, offset: 0, limit: 8, loading: false, keys: {}, toastTimer: null, receiptView: null };
+  selected: null, items: [], total: 0, offset: 0, limit: 20, loading: false, keys: {}, toastTimer: null, receiptView: null };
 const statusNames = { new: '신규 접수', reviewing: '검토 중', needs_info: '추가 정보 요청', proposed: '일정 제안', confirmed: '일정 확정', completed: '처리 완료', cancelled: '취소' };
 const typeNames = { individual: '개인 상담', organization: '조직·팀', other: '기타 상담', general: '일반 문의', press: '언론·취재', research: '연구·자료', partnership: '협업·제휴', site_issue: '사이트 이용' };
 const transitions = {
@@ -306,11 +306,30 @@ async function loadAudit() {
   }
 }
 
+function chooseInbox(kind) {
+  state.kind = kind;
+  state.offset = 0;
+  state.selected = null;
+  ++detailRequest;
+  statusFilter();
+  for (const tab of document.querySelectorAll('[data-kind]')) {
+    tab.classList.toggle('active', tab.dataset.kind === kind);
+  }
+  const url = new URL(location.href);
+  url.searchParams.set('inbox', kind);
+  history.replaceState(null, '', url);
+}
+
 async function bootstrap() {
-  route(); statusFilter();
+  const inbox = new URLSearchParams(location.search).get('inbox');
+  if (inbox === 'inquiries') chooseInbox(inbox);
+  else statusFilter();
+  route();
   try {
     const demo = await api('/demo/config');
-    if (demo.mode !== 'local-test' || demo.stage !== 3) throw new Error('3단계 로컬 데모 서버에서 열어 주세요.');
+    if (demo.mode !== 'local-test' || !Number.isInteger(demo.stage) || demo.stage < 3) {
+      throw new Error('상담 기능을 지원하는 로컬 데모 서버에서 열어 주세요.');
+    }
     state.demo = demo;
     state.config = await api('/api/intake/config');
     try { state.admin = await api('/api/admin/session'); } catch { /* User enters the test account explicitly. */ }
@@ -330,13 +349,15 @@ $('#new-request').addEventListener('click', () => {
   $(state.view === 'inquiry' ? '#inquiry-form' : '#consultation-form').reset();
   state.keys[state.view] = null; state.receiptView = null; route();
 });
-$('#open-inbox').addEventListener('click', () => { location.hash = 'admin'; });
+$('#open-inbox').addEventListener('click', () => {
+  chooseInbox(state.receiptView === 'inquiry' ? 'inquiries' : 'consultations');
+  location.hash = 'admin';
+});
 $('#admin-login').addEventListener('click', adminLogin);
 $('#refresh-button').addEventListener('click', () => refreshAdmin().catch(error => toast(error.message, true)));
 document.querySelectorAll('[data-kind]').forEach(button => button.addEventListener('click', () => {
   if (state.loading) return;
-  state.kind = button.dataset.kind; state.offset = 0; state.selected = null; ++detailRequest; statusFilter();
-  document.querySelectorAll('[data-kind]').forEach(tab => tab.classList.toggle('active', tab === button));
+  chooseInbox(button.dataset.kind);
   loadList().catch(error => toast(error.message, true));
 }));
 $('#status-filter').addEventListener('change', () => { state.offset = 0; loadList().catch(error => toast(error.message, true)); });
