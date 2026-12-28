@@ -102,6 +102,14 @@ try {
       assert.equal(normalizeLocation(url(path)).language, locale);
     }
   }
+  // Unknown addresses get the same React document, which shows the not-found page, with status 404.
+  for (const path of ['/nope', '/ko/nope', '/ja/community/nope']) {
+    const missing = await get(path);
+    assert.equal(missing.status, 404, path);
+    assert.equal(await missing.text(), shell, path);
+    assert.equal(normalizeLocation(url(path)).hash, 'not-found', path);
+  }
+  assert.match((await get('/demo/nope')).headers.get('content-type'), /json/);
   assert.equal(guideTarget('/fr/consultation/').page, 'consultation');
   assert.equal(guideTarget('/ko/theory/').hash, 'materials');
   assert.equal(guideTarget('//example.invalid/ko/'), null);
