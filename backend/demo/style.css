@@ -1,0 +1,230 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", "Malgun Gothic", sans-serif;
+  color: #202b29;
+  background: #f5f6f7;
+  font-synthesis: none;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  min-height: 100vh;
+  min-height: 100svh;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+.login-card {
+  width: 100%;
+  max-width: 390px;
+  padding: 40px 32px 24px;
+  border: 1px solid #e2e6e5;
+  border-radius: 12px;
+  background: white;
+  text-align: center;
+}
+.logo {
+  display: inline-block;
+  margin-bottom: 28px;
+  color: #16483f;
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  text-decoration: none;
+}
+.logo span {
+  color: #72a57b;
+}
+h1 {
+  margin: 0;
+  font-size: 23px;
+  letter-spacing: -0.6px;
+}
+.description {
+  margin: 12px 0 28px;
+  color: #68736f;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.description strong {
+  color: #202b29;
+  font-weight: 600;
+}
+button {
+  width: 100%;
+  min-height: 46px;
+  padding: 11px 16px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #87b3a5;
+  outline-offset: 3px;
+}
+button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.google-button {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  align-items: center;
+  border-color: #d9dfdc;
+  color: #303735;
+  background: white;
+}
+.google-letter {
+  color: #4285f4;
+  font-size: 19px;
+  font-weight: 700;
+}
+.setup-note {
+  margin: 10px 0 0;
+  color: #858d89;
+  font-size: 12px;
+}
+.primary-button {
+  color: white;
+  background: #1b5548;
+}
+.primary-button:hover:enabled {
+  background: #154437;
+}
+.secondary-button {
+  margin-bottom: 10px;
+  border-color: #d9dfdc;
+  background: white;
+  color: #35463f;
+}
+.secondary-button:hover:enabled {
+  background: #f5f8f6;
+}
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0;
+  color: #949b97;
+  font-size: 12px;
+}
+.divider::before,
+.divider::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: #e8ebe9;
+}
+.success-mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  color: #1b5548;
+  background: #edf5ef;
+  font-size: 25px;
+}
+.member-status {
+  margin: -10px 0 26px;
+  color: #1b5548;
+  font-size: 13px;
+}
+.message {
+  margin: 20px 0 0;
+  padding: 12px;
+  border-radius: 6px;
+  color: #315d4d;
+  background: #f0f7f2;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.message[data-error="true"] {
+  color: #9e3d34;
+  background: #fff2ef;
+}
+.footnote {
+  margin: 28px 0 0;
+  color: #929a96;
+  font-size: 12px;
+}
+
+#google-button {
+  display: flex;
+  justify-content: center;
+  min-height: 0;
+}
+.button-link {
+  display: block;
+  padding: 13px;
+  border: 1px solid #d9dfdc;
+  border-radius: 6px;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+#restart-button {
+  margin-top: 14px;
+}
+#registration-form {
+  text-align: left;
+}
+.field-label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+#nickname {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #d9dfdc;
+  border-radius: 6px;
+  color: inherit;
+  font: inherit;
+}
+.policy {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  line-height: 1.7;
+  color: #68736f;
+}
+.policy summary {
+  cursor: pointer;
+}
+.policy p {
+  margin: 8px 0;
+}
+.consent {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 8px 0 16px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.consent input {
+  margin: 4px 0 0;
+}
+#cancel-button {
+  margin-top: 10px;
+}
+@media (max-width: 420px) {
+  body {
+    padding: 20px;
+  }
+  .login-card {
+    padding: 32px 24px 22px;
+  }
+}

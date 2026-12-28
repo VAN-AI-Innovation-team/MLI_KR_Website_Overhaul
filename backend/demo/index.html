@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="test" />
+    <title>test</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main class="login-card" aria-labelledby="title">
+      <a class="logo" href="/" aria-label="MLI 홈">MLI<span>.</span></a>
+      <section id="login-panel">
+        <h1 id="title">로그인</h1>
+        <p class="description">MLI에 오신 것을 환영합니다.</p>
+        <button
+          id="google-placeholder"
+          class="google-button"
+          type="button"
+          disabled
+        >
+          <span class="google-letter" aria-hidden="true">G</span>
+          Google로 로그인
+        </button>
+        <div id="google-button"></div>
+        <a
+          id="google-link"
+          class="secondary-button button-link"
+          href="http://127.0.0.1:8787"
+          hidden
+          >Google 로그인 화면 열기</a
+        >
+        <p id="setup-note" class="setup-note">
+          Google 로그인 설정을 확인하고 있습니다.
+        </p>
+        <button
+          id="restart-button"
+          class="secondary-button"
+          type="button"
+          hidden
+        >
+          다시 시작
+        </button>
+        <div id="test-panel" hidden>
+          <div class="divider"><span>test</span></div>
+          <button id="login-button" class="primary-button" type="button">
+            test 계정으로 로그인
+          </button>
+        </div>
+      </section>
+      <section
+        id="registration-panel"
+        aria-labelledby="registration-title"
+        hidden
+      >
+        <h1 id="registration-title">처음 로그인하시나요?</h1>
+        <p class="description">사용할 닉네임을 정해 주세요.</p>
+        <form id="registration-form">
+          <label class="field-label" for="nickname">닉네임</label>
+          <input
+            id="nickname"
+            name="nickname"
+            value="test"
+            maxlength="40"
+            autocomplete="nickname"
+            required
+          />
+          <details class="policy">
+            <summary>test 이용 안내</summary>
+            <p>이 페이지는 로그인·로그아웃을 확인하는 test 환경입니다.</p>
+          </details>
+          <label class="consent"
+            ><input id="terms-consent" type="checkbox" required />test 이용에
+            동의합니다.</label
+          >
+          <details class="policy">
+            <summary>개인정보 저장 안내</summary>
+            <p>
+              로그인을 위해 닉네임, Google 계정 식별자와 이메일을 이 기기의 로컬
+              데이터베이스에 저장합니다. 직접 삭제하기 전까지 남습니다.
+              비밀번호는 저장하지 않습니다. 동의하지 않으면 취소해 주세요.
+            </p>
+          </details>
+          <label class="consent"
+            ><input id="privacy-consent" type="checkbox" required />개인정보
+            저장에 동의합니다.</label
+          >
+          <button id="register-button" class="primary-button" type="submit">
+            동의하고 로그인
+          </button>
+          <button id="cancel-button" class="secondary-button" type="button">
+            취소
+          </button>
+        </form>
+      </section>
+      <section id="member-panel" aria-labelledby="member-title" hidden>
+        <div class="success-mark" aria-hidden="true">✓</div>
+        <h1 id="member-title">로그인되었습니다</h1>
+        <p class="description">
+          <strong id="member-name"></strong>님, 반갑습니다.
+        </p>
+        <p class="member-status">로그인 상태 · 정상</p>
+        <button id="check-button" class="secondary-button" type="button">
+          로그인 상태 확인
+        </button>
+        <button id="logout-button" class="primary-button" type="button">
+          로그아웃
+        </button>
+      </section>
+      <p
+        id="message"
+        class="message"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></p>
+      <p class="footnote"><a href="/stage4">커뮤니티·콘텐츠 운영 →</a> · <a href="/stage3">상담·문의 →</a></p>
+    </main>
+  </body>
+</html>
