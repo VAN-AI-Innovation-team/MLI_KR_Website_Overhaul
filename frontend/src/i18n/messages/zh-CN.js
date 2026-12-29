@@ -33,7 +33,9 @@ export default {
   footer: {
     about: "以韩语介绍理论与研究，并受理教育与合作方面的咨询。",
     explore: "浏览", help: "帮助", sources: "原始网站与出处", admin: "管理员", faq: "常见问题", library: "理论资料",
-    info: "机构信息", infoText: "法人名称、地址和主要联系方式确定后将在此显示。",
+    info: "机构信息", headquarters: "MLI 总部",
+    infoText: "自 2018 年起从事领导力教育与研究的机构。",
+    infoLink: "查看机构信息", contactLink: "联系方式",
   },
   about: {
     title: ["在理论与生活之间，", "以提问相连。"], art: ["人", "原则", "实践"],
@@ -82,8 +84,14 @@ export default {
       what: "我们做什么", direction: "探索的步骤",
       sources: "依据的资料", sourcesText: "我们以韩语介绍以下原始网站的内容，不会照搬其中的主张或评论。",
       person: "提出理论的人", personLink: "查看人物介绍",
-      pending: "正在确认的信息", pendingText: "以下项目尚无法通过官方资料确认。确定之前，我们不会凭推测填写。",
-      pendingItems: ["发展历程", "官方愿景与使命", "组织与成员", "韩国分部的正式名称及与总部的关系", "地址与主要联系方式"],
+      info: "机构信息", infoText: "根据 MLI 总部和 Kenneth-Maxwell Nance 公开的资料整理。",
+      facts: {
+        name: "机构名称", history: "发展历程", historyText: "MLI 介绍自己是自 2018 年起从事领导力教育与研究的国际机构。",
+        mission: "使命", missionText: "帮助领导力在我们这个时代达到最佳状态。",
+        strategy: "战略", strategyText: "严谨的研究、示范性的领导力实践、领导者培养方法、循证实践、领导力的定义、传播 LGT，以及教授 LGT 的学院。",
+        founder: "创始人", founderSource: "来源文章", contact: "联系方式", contactLink: "查看总部邮箱和其他联系方式",
+      },
+      branchNote: "韩国分部的正式名称、运营法人、地址、主要联系方式和组织架构均未找到公开资料，因此未在此列出。",
     },
     programs: {
       title: "教育与咨询", lead: "请在个人、组织、研究合作中选择适合您的入口。",
@@ -102,6 +110,8 @@ export default {
       title: "联系我们", lead: "可就教育、媒体采访、研究合作和网站使用与我们联系。",
       form: "留言", other: "其他方式", consultation: "如需个人或组织咨询，请使用咨询申请。",
       headquarters: "如需直接联系 MLI 总部，请使用总部网站。", faq: "您也可以先在常见问题中查找答案。",
+      emails: ["心理学领导力研究", "发展研究", "合作研究", "研究咨询"],
+      emailsNote: "以上是总部的邮箱，并非韩国分部的联系方式。",
     },
   },
   sources: {

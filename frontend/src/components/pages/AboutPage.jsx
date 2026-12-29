@@ -1,18 +1,19 @@
 import { useText } from "../../i18n/index.js";
-import { SOURCE_SITES } from "../../data/sources.js";
+import { HEADQUARTERS, SOURCE_SITES } from "../../data/sources.js";
 import ExternalLink from "../ExternalLink.jsx";
 import { Principles } from "../home/About.jsx";
 
-// 회사소개. 확인하지 못한 연혁·조직·비전은 지어내지 않고 "확정 전"으로 표시한다.
+// 회사소개. 기관 정보는 본부가 공개한 내용만 싣고, 공개 자료가 없는 한국지부 항목은 값을 만들지 않는다.
 export default function AboutPage() {
-  const { about, sources, pages: { about: page }, common } = useText();
+  const { about, sources, pages: { about: page } } = useText();
+  const { facts } = page;
   return <>
     <section className="page-section">
       <h2>{page.what}</h2>
       <div>
         <p className="page-large">{about.large.join(" ")}</p>
         <p>{about.text}</p>
-        <ExternalLink className="page-link" href="https://maxwellleadership.institute/about-maxwell-leadership-institute-mli/">{about.source}</ExternalLink>
+        <ExternalLink className="page-link" href={HEADQUARTERS.about}>{about.source}</ExternalLink>
       </div>
     </section>
     <section className="page-section">
@@ -40,12 +41,24 @@ export default function AboutPage() {
       </div>
     </section>
     <section className="page-section">
-      <h2>{page.pending}</h2>
+      <h2>{page.info}</h2>
       <div>
-        <p>{page.pendingText}</p>
-        <ul className="pending-list">
-          {page.pendingItems.map(item => <li key={item}>{item}<span className="pending-tag">{common.pending}</span></li>)}
-        </ul>
+        <p>{page.infoText}</p>
+        <dl className="fact-list">
+          <div><dt>{facts.name}</dt><dd lang="en">{HEADQUARTERS.name}</dd></div>
+          <div><dt>{facts.history}</dt><dd>{facts.historyText}</dd></div>
+          <div><dt>{facts.mission}</dt><dd>
+            <q lang="en">{HEADQUARTERS.mission}</q>
+            {facts.missionText && <span className="fact-note">{facts.missionText}</span>}
+          </dd></div>
+          <div><dt>{facts.strategy}</dt><dd>{facts.strategyText}</dd></div>
+          <div><dt>{facts.founder}</dt><dd>
+            <span lang="en">{HEADQUARTERS.founder}</span>
+            <ExternalLink className="page-link" href={HEADQUARTERS.founderSource}>{facts.founderSource}</ExternalLink>
+          </dd></div>
+          <div><dt>{facts.contact}</dt><dd><a className="page-link" href="#pages/contact">{facts.contactLink} <span aria-hidden="true">→</span></a></dd></div>
+        </dl>
+        <p className="page-callout">{page.branchNote}</p>
       </div>
     </section>
   </>;

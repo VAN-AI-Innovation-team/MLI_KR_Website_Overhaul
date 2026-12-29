@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useText } from "../../i18n/index.js";
-import { HEADQUARTERS_CONTACT } from "../../data/sources.js";
+import { HEADQUARTERS, HEADQUARTERS_CONTACT } from "../../data/sources.js";
 import ExternalLink from "../ExternalLink.jsx";
 import { useInfoDialog } from "../InfoDialog.jsx";
 import IntakeForm from "../IntakeForm.jsx";
@@ -22,6 +22,10 @@ export default function ContactPage() {
       <button type="button" className="button button--outline" onClick={() => dialog.open("consultation")}>{nav.consultation}</button>
       <p>{page.headquarters}</p>
       <ExternalLink className="page-link" href={HEADQUARTERS_CONTACT}>{intake.headquarters}</ExternalLink>
+      <dl className="fact-list">
+        {HEADQUARTERS.emails.map((email, i) => <div key={email}><dt>{page.emails[i]}</dt><dd><a href={"mailto:" + email}>{email}</a></dd></div>)}
+      </dl>
+      <p>{page.emailsNote}</p>
       <p>{page.faq}</p>
       <a className="page-link" href="#faq">{footer.faq} <span aria-hidden="true">→</span></a>
     </aside>

@@ -32,7 +32,9 @@ export default {
   footer: {
     about: "이론과 연구를 한국어로 소개하고 교육·협업 문의를 안내합니다.",
     explore: "둘러보기", help: "도움말", sources: "원본 사이트·출처", admin: "관리자", faq: "자주 묻는 질문", library: "이론 자료",
-    info: "기관 정보", infoText: "법인명, 주소, 대표 연락처는 확정되면 이곳에 표시합니다.",
+    info: "기관 정보", headquarters: "MLI 본부",
+    infoText: "2018년부터 리더십 교육과 연구를 하는 기관입니다.",
+    infoLink: "기관 정보 보기", contactLink: "문의 안내",
   },
   about: {
     title: ["이론과 삶 사이에,", "질문이라는 접점."], art: ["사람", "원칙", "실천"],
@@ -81,8 +83,14 @@ export default {
       what: "하는 일", direction: "살펴보는 순서",
       sources: "바탕이 되는 자료", sourcesText: "아래 원본 사이트의 내용을 한국어로 안내합니다. 원본의 주장이나 댓글을 그대로 옮기지 않습니다.",
       person: "이론을 제안한 사람", personLink: "인물 소개 보기",
-      pending: "확인 중인 정보", pendingText: "공식 자료로 확인하지 못한 항목입니다. 확정되기 전에는 추측해서 적지 않습니다.",
-      pendingItems: ["연혁", "공식 비전과 미션", "조직과 구성원", "한국지부 정식 명칭과 본부와의 관계", "주소와 대표 연락처"],
+      info: "기관 정보", infoText: "MLI 본부와 Kenneth-Maxwell Nance가 공개한 자료를 바탕으로 정리했습니다.",
+      facts: {
+        name: "기관명", history: "연혁", historyText: "2018년부터 리더십 교육과 연구를 하는 국제 기관이라고 소개합니다.",
+        mission: "미션", missionText: "우리 시대에 리더십이 최선의 모습을 갖추도록 돕는 것입니다.",
+        strategy: "전략", strategyText: "엄밀한 연구, 모범이 되는 리더십 실천, 리더 개발 방법, 근거에 기반한 실천, 리더십의 정의, LGT를 알리는 활동, LGT 교육 아카데미를 제시합니다.",
+        founder: "설립자", founderSource: "출처 글", contact: "연락처", contactLink: "본부 이메일과 문의 방법 보기",
+      },
+      branchNote: "한국지부의 정식 명칭, 운영 법인, 주소, 대표 연락처, 조직은 공개된 자료를 찾지 못해 싣지 않았습니다.",
     },
     programs: {
       title: "교육·상담", lead: "개인, 조직, 연구 협업 가운데 알맞은 문의를 골라 주세요.",
@@ -101,6 +109,8 @@ export default {
       title: "문의", lead: "교육, 언론 취재, 연구 협업, 사이트 이용에 관해 문의할 수 있습니다.",
       form: "문의 남기기", other: "다른 방법", consultation: "개인이나 조직의 상담을 원한다면 상담 신청을 이용해 주세요.",
       headquarters: "MLI 본부에 직접 문의하려면 본부 사이트를 이용해 주세요.", faq: "먼저 자주 묻는 질문에서 답을 찾아볼 수 있습니다.",
+      emails: ["심리학적 리더십 연구", "개발 연구", "공동 연구", "연구 컨설팅"],
+      emailsNote: "본부가 받는 이메일입니다. 한국지부 연락처가 아닙니다.",
     },
   },
   sources: {

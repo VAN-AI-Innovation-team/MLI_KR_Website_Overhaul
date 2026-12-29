@@ -1,13 +1,14 @@
 import { useInfoDialog } from "./InfoDialog.jsx";
 import { useSite } from "../site/SiteProvider.jsx";
 import { useText } from "../i18n/index.js";
+import { HEADQUARTERS } from "../data/sources.js";
 import { NAV_ITEMS } from "../data/navigation.js";
 
-// 푸터. 연락처·법인명 같은 미확정 정보는 넣지 않고 확정 전이라고 밝힌다 (frontend.md 9장).
+// 푸터. 본부가 공개한 정보만 적고, 공개 자료가 없는 한국지부 법인명·주소는 넣지 않는다 (docs/organization-info.md).
 export default function Footer() {
   const dialog = useInfoDialog();
   const { admin } = useSite();
-  const { site, footer, nav, common } = useText();
+  const { site, footer, nav } = useText();
 
   return (
     <footer className="site-footer">
@@ -33,8 +34,12 @@ export default function Footer() {
         </nav>
         <div>
           <h2>{footer.info}</h2>
-          <p><span className="pending-tag">{common.pending}</span></p>
+          <p>{footer.headquarters}<br /><span lang="en">{HEADQUARTERS.name}</span></p>
           <p>{footer.infoText}</p>
+          <ul>
+            <li><a href="#pages/about">{footer.infoLink}</a></li>
+            <li><a href="#pages/contact">{footer.contactLink}</a></li>
+          </ul>
         </div>
       </div>
     </footer>

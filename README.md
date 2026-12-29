@@ -10,11 +10,11 @@ Vercel에는 공개 자료와 메뉴 안내 화면만 배포했습니다. 질문
 
 공개판에서는 모든 화면 위쪽에 이용할 수 없는 기능을 안내합니다. macOS와 Linux에서 공개판을 미리 보려면 `npm --prefix frontend run preview:public`을 실행하고 [미리보기](http://127.0.0.1:8794/)를 엽니다.
 
-공개판 빌드는 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 배포 대상은 `frontend/dist/mli-korea-van/`입니다. 하위 페이지 주소와 보안 헤더 설정은 `frontend/vercel.json`에서 복사됩니다. 현재는 이 폴더를 직접 배포하며, Git 푸시만으로는 사이트가 바뀌지 않습니다.
+### 배포
 
-### Vercel 자동 배포 준비
+Vercel 프로젝트 `mli-korea-van-team`이 이 GitHub 저장소에 연결되어 있습니다. `main`에 병합하면 공개판을 자동으로 빌드하고 배포합니다. 평소에는 직접 배포하지 않습니다.
 
-Vercel 프로젝트를 이 GitHub 저장소에 연결하면 `main`에 병합될 때 공개판을 빌드하도록 `frontend/vercel.json`을 준비했습니다. 프로젝트는 아직 연결하지 않았습니다. 연결할 때 다음 값을 사용합니다.
+빌드 명령, 출력 폴더, 하위 페이지 주소와 보안 헤더는 `frontend/vercel.json`에서 관리합니다. Vercel 프로젝트의 설정값은 다음과 같습니다.
 
 | 설정 | 값 |
 | --- | --- |
@@ -25,6 +25,8 @@ Vercel 프로젝트를 이 GitHub 저장소에 연결하면 `main`에 병합될 
 | Node.js Version | 24.x |
 | Production Branch | `main` |
 | Environment Variables | 없음 |
+
+공개판을 PC에서 빌드하려면 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 결과는 `frontend/dist/mli-korea-van/`에 생깁니다. 자동 배포를 쓸 수 없을 때는 이 폴더를 그대로 배포할 수 있도록 주소와 헤더 설정도 함께 복사합니다.
 
 없는 주소는 상태 코드 404와 함께 안내 화면을 보여 줍니다. 새 페이지 주소를 추가할 때는 `frontend/src/site/routes.js`와 `frontend/vercel.json`의 `rewrites`를 함께 고치고 `npm --prefix frontend test`로 확인합니다. `preview:public` 미리보기는 같은 화면을 보여 주지만 상태 코드는 200입니다.
 
@@ -141,7 +143,7 @@ npm.cmd --prefix frontend test
 
 - **계정·개인정보** — 실제 Google 로그인 방식과 팀 API 계약을 통일합니다. 기관 도메인에서 Turnstile·관리자 계정과 접근 권한을 검증하고 보유·파기 정책을 확정합니다.
 - **발행·번역** — 원고와 번역의 사용 권한·승인, 미디어 출처·대체 텍스트·첨부파일 검증, 태그 번역을 마칩니다. 방문자와 회원 화면의 5개 언어 문안은 [기계 번역 초안](docs/translation-review.md)이며 사람이 검수해야 합니다. 운영 관리 화면은 한국어로만 제공합니다.
-- **기관 정보** — 연혁, 비전, 조직, 정식 명칭, 주소와 연락처, 프로그램의 범위·일정·비용을 확정해 화면의 "확정 전" 표시를 바꿉니다.
+- **기관 정보** — 한국지부의 정식 명칭, 운영 법인, 주소, 대표 연락처, 조직을 확인해 [기관 정보 출처](docs/organization-info.md)와 화면에 추가합니다. 프로그램의 범위·일정·비용도 확정해 화면의 "확정 전" 표시를 바꿉니다.
 - **AI** — 공식 지식 자료와 화면 경로를 승인하고 Workers AI를 연결합니다. 6개 언어 각각 20개 문항으로 출처·경로·답변과 오답 시 대체 안내를 평가합니다.
 - **배포·복구** — 운영 DB와 암호화 백업·복원, Worker 장애 중 마지막 승인본을 보여 줄 정적 화면, 실제 서비스별 한도 감시와 배포 검증이 남아 있습니다.
 
