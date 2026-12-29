@@ -17,17 +17,17 @@ function Library({ faq }) {
   const { language, revision } = useSite();
   const words = copy[language];
   const { library, notice } = useText();
-  const guide = publicSite ? notice.guide : words.pages.guide;
+  const guide = notice.ai;
   const entries = publicSite ? [notice.publicFaq, notice.publicFaqIntake, ...words.faq] : words.faq;
   const [offset, setOffset] = useState(0);
   const resources = useData(faq ? null : "/api/knowledge?locale=" + language + "&limit=10&offset=" + offset, revision);
   const info = useInfoDialog();
   if (faq) return <section className="panel" lang={language}>
-    {entries.map(([question, answer]) => <details key={question} className="faq-entry" open={publicSite && question === notice.publicFaq[0]}>
+    {entries.map(([question, answer]) => <details key={question} className="faq-entry" open={question === entries[0][0]}>
       <summary>{question}</summary><p>{answer}</p>
     </details>)}
     <div className="actions"><button className="solid" onClick={() => info.open("consultation")}>{words.pages.consultation}</button>
-      <a href="#materials">{words.pages.theory}</a><a href="#chat">{guide}</a></div>
+      <a href="#materials">{words.pages.theory}</a><span className="quiet">{guide}</span></div>
   </section>;
   return <Loaded query={resources}>{data => <div className="stack">
     {data.items.map(source => <article className="panel" key={source.id} lang={source.locale}>
@@ -38,7 +38,7 @@ function Library({ faq }) {
     </article>)}
     {!data.items.length && <p className="panel">{words.empty}</p>}
     <Pager data={data} offset={offset} onChange={setOffset} />
-    <div className="actions"><a href="#chat">{guide}</a><a href="#faq">FAQ</a></div>
+    <div className="actions"><span className="quiet">{guide}</span><a href="#faq">FAQ</a></div>
   </div>}</Loaded>;
 }
 

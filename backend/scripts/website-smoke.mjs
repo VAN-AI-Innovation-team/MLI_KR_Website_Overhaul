@@ -145,13 +145,10 @@ try {
   assert.deepEqual(await login(visitor, { ...testLogin, username: '12' }), badPassword);
   assert.equal((await visitor('/api/me')).status, 401);
   console.log('PASS: no direct identity selection, typed login, same-origin, one-time cookie and generic errors');
-  const ask = (question, intent = 'auto') => call('/api/guide/ask', { method: 'POST', body: { question, locale: 'ko', intent } });
-  assert.equal((await ask('관리자는 어디로 들어가요?')).body.links[0].path, '/ko/admin-entry');
-  assert.equal((await ask('전에 내가 쓴 댓글 어디서 봐?')).body.links[0].path, '/ko/login?next=/me/comments');
-  assert.match((await ask('팀 갈등을 상담받고 싶은데 지금 예약된 건가요?')).body.paragraphs[0], /접수되지/);
-  assert.equal((await ask('상담', 'navigation')).body.mode, 'navigation');
-  assert.equal((await ask('팀 경청', 'theory')).body.mode, 'faq');
-  assert.equal((await ask('질문', 'admin')).status, 400);
+  const guide = await call('/api/guide/ask', { method: 'POST', body: { question: '상담', locale: 'ko' } });
+  assert.equal(guide.status, 503);
+  assert.equal(guide.body.error, 'AI_UNAVAILABLE');
+  assert.equal(guide.body.paragraphs, undefined);
   const regular = client();
   const memberCsrf = await signIn(regular, member);
   const verify = (agent, csrf, code) => agent('/api/admin/session', { method: 'POST', csrf, body: { code } });
@@ -205,7 +202,7 @@ try {
   assert.ok(Number(limited.headers.get('retry-after')) > 0);
   assert.equal((await visitor('/api/me')).status, 401);
   console.log('PASS: member logout, CSRF and temporary lock after five failed sign-ins');
-  console.log('PASS: plan 9–11, guide links, additional verification, two schedules, protected inbox and history');
+  console.log('PASS: plan 9–11, disabled AI, additional verification, two schedules, protected inbox and history');
   console.log("PASS: one React entry, legacy bookmarks, six languages, API routing, guest access and public data");
 } finally {
   await server.close();

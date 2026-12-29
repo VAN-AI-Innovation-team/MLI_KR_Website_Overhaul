@@ -1,12 +1,12 @@
 import { useRef, useState } from "react";
 import { PERSPECTIVES } from "../../data/perspectives.js";
-import { fill, useText } from "../../i18n/index.js";
+import { useText } from "../../i18n/index.js";
 import ExternalLink from "../ExternalLink.jsx";
 import KoreanOriginal from "../KoreanOriginal.jsx";
 
 // 02 / LGT & SULT: 다섯 가지 관점 (시안 #theory 와 탭 동작을 옮김)
 // 탭은 클릭·방향키·Home·End 로 움직인다.
-export default function Theory({ onAsk }) {
+export default function Theory() {
   const { theory } = useText();
   const [index, setIndex] = useState(0);
   const tabRefs = useRef([]);
@@ -132,9 +132,7 @@ export default function Theory({ onAsk }) {
                 {item.title[1]}
               </h3>
               <p lang="ko">{item.question}</p>
-              <button type="button" className="text-link" onClick={() => onAsk?.(theory.prompt ? fill(theory.prompt, { name: theory.names[index] }) : item.prompt)}>
-                {theory.ask} <span aria-hidden="true">→</span>
-              </button>
+              <a className="text-link" href="#materials">{theory.library} <span aria-hidden="true">→</span></a>
               <ExternalLink className="source-note source-anchor" href="https://patents.justia.com/patent/20240087069">{theory.reference}</ExternalLink>
             </div>
           </div>
