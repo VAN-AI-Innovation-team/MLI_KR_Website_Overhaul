@@ -19,6 +19,7 @@
 - `intake.privacy`, `intake.marketing`: 개인정보 동의 문구입니다. 한국어 문구도 로컬 시연용이므로 정식 정책을 정한 뒤 모든 언어를 다시 써야 합니다.
 - `site`: "MLI Korea"처럼 임시로 옮긴 이름입니다. 한국지부의 정식 외국어 명칭을 확인해야 합니다.
 - `notice`, `pages.programs`: 이용할 수 없는 기능과 확정되지 않은 내용을 설명합니다. 제공을 약속하는 표현으로 읽히지 않는지 확인합니다.
+- `pages.about.facts`, `pages.contact.emails`: 영어 원문을 옮긴 미션, 전략, 본부 이메일의 용도입니다. [기관 정보 출처](organization-info.md)의 원문과 비교합니다.
 - `theory.names`: 다섯 관점의 이름입니다. 원저의 용어와 맞는지 확인합니다.
 
 검수가 끝난 언어는 해당 파일의 `notice.draft`와 첫 줄의 주석을 지웁니다. 이 값을 비우려면 `frontend/tests/i18n.test.mjs`의 예외 목록도 함께 바꿉니다.

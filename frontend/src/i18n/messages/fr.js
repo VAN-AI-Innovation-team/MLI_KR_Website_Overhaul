@@ -33,7 +33,9 @@ export default {
   footer: {
     about: "Nous présentons la théorie et la recherche en coréen et répondons aux questions sur les programmes et la collaboration.",
     explore: "Explorer", help: "Aide", sources: "Sites d’origine et sources", admin: "Administration", faq: "Questions fréquentes", library: "Ressources théoriques",
-    info: "Informations sur l’organisme", infoText: "La raison sociale, l’adresse et le contact principal seront affichés ici une fois confirmés.",
+    info: "Informations sur l’organisme", headquarters: "Siège de MLI",
+    infoText: "Institut de formation et de recherche sur le leadership depuis 2018.",
+    infoLink: "Informations sur l’organisme", contactLink: "Comment nous joindre",
   },
   about: {
     title: ["Entre la théorie et la vie,", "une question nous relie."], art: ["Humain", "Principe", "Pratique"],
@@ -82,8 +84,14 @@ export default {
       what: "Ce que nous faisons", direction: "Comment explorer",
       sources: "Nos sources", sourcesText: "Nous présentons en coréen le contenu de ces sites d’origine. Nous ne recopions pas telles quelles leurs affirmations ni leurs commentaires.",
       person: "La personne à l’origine de la théorie", personLink: "Voir le profil",
-      pending: "Informations à confirmer", pendingText: "Nous n’avons pas pu confirmer ces éléments auprès de sources officielles. Nous ne ferons pas de suppositions avant leur confirmation.",
-      pendingItems: ["Historique", "Vision et mission officielles", "Organisation et membres", "Nom officiel de la branche coréenne et lien avec le siège", "Adresse et contact principal"],
+      info: "Informations sur l’organisme", infoText: "D’après les informations publiées par le siège de MLI et Kenneth-Maxwell Nance.",
+      facts: {
+        name: "Nom", history: "Historique", historyText: "MLI se présente comme un institut international de formation et de recherche sur le leadership depuis 2018.",
+        mission: "Mission", missionText: "Aider le leadership à devenir le meilleur possible à notre époque.",
+        strategy: "Stratégie", strategyText: "Une recherche rigoureuse, une pratique exemplaire du leadership, des méthodes de formation des leaders, une pratique fondée sur des données probantes, une définition du leadership, la diffusion de la LGT et une académie pour l’enseigner.",
+        founder: "Fondé par", founderSource: "Article source", contact: "Contact", contactLink: "Adresses e-mail du siège et autres moyens",
+      },
+      branchNote: "Nous n’avons trouvé aucune source publique sur le nom officiel, l’entité juridique, l’adresse, le contact principal ou l’organisation de la branche coréenne. Ces éléments ne figurent donc pas ici.",
     },
     programs: {
       title: "Programmes", lead: "Choisissez l’entrée qui vous convient : particulier, organisation ou recherche.",
@@ -102,6 +110,8 @@ export default {
       title: "Contact", lead: "Posez vos questions sur les programmes, la presse, la recherche ou l’utilisation du site.",
       form: "Envoyer un message", other: "Autres possibilités", consultation: "Pour une consultation personnelle ou d’organisation, utilisez la demande de consultation.",
       headquarters: "Pour joindre directement le siège de MLI, utilisez son site.", faq: "La FAQ contient peut-être déjà votre réponse.",
+      emails: ["Recherche psychologique sur le leadership", "Recherche sur le développement", "Collaboration de recherche", "Conseil en recherche"],
+      emailsNote: "Ces adresses sont celles du siège, et non de la branche coréenne.",
     },
   },
   sources: {

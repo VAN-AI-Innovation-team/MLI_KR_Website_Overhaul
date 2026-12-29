@@ -33,7 +33,9 @@ export default {
   footer: {
     about: "Presentamos teoría e investigación en coreano y atendemos preguntas sobre programas y colaboración.",
     explore: "Explorar", help: "Ayuda", sources: "Sitios originales y fuentes", admin: "Administración", faq: "Preguntas frecuentes", library: "Biblioteca teórica",
-    info: "Datos de la organización", infoText: "La razón social, la dirección y el contacto principal aparecerán aquí cuando se confirmen.",
+    info: "Datos de la organización", headquarters: "Sede central de MLI",
+    infoText: "Instituto de educación e investigación sobre liderazgo desde 2018.",
+    infoLink: "Datos de la organización", contactLink: "Cómo contactar",
   },
   about: {
     title: ["Entre la teoría y la vida,", "una pregunta nos conecta."], art: ["Personas", "Principios", "Práctica"],
@@ -82,8 +84,14 @@ export default {
       what: "Qué hacemos", direction: "Cómo explorar",
       sources: "Nuestras fuentes", sourcesText: "Presentamos en coreano el contenido de estos sitios originales. No copiamos tal cual sus afirmaciones ni sus comentarios.",
       person: "La persona detrás de la teoría", personLink: "Ver el perfil",
-      pending: "Datos por confirmar", pendingText: "No hemos podido confirmar estos datos con fuentes oficiales. No haremos suposiciones hasta que se confirmen.",
-      pendingItems: ["Historia", "Visión y misión oficiales", "Organización y personas", "Nombre oficial de la sede coreana y relación con la sede central", "Dirección y contacto principal"],
+      info: "Datos de la organización", infoText: "Según lo publicado por la sede central de MLI y Kenneth-Maxwell Nance.",
+      facts: {
+        name: "Nombre", history: "Historia", historyText: "MLI se presenta como un instituto internacional de educación e investigación sobre liderazgo desde 2018.",
+        mission: "Misión", missionText: "Ayudar a que el liderazgo sea lo mejor posible en nuestra época.",
+        strategy: "Estrategia", strategyText: "Investigación rigurosa, práctica ejemplar del liderazgo, métodos para formar líderes, práctica basada en evidencia, una definición del liderazgo, difusión de LGT y una academia para enseñarla.",
+        founder: "Fundado por", founderSource: "Artículo de origen", contact: "Contacto", contactLink: "Correos de la sede central y otras opciones",
+      },
+      branchNote: "No hemos encontrado ninguna fuente pública sobre el nombre oficial, la entidad jurídica, la dirección, el contacto principal ni la organización de la sede coreana, por lo que no figuran aquí.",
     },
     programs: {
       title: "Programas", lead: "Elige la opción adecuada: personal, organización o colaboración en investigación.",
@@ -102,6 +110,8 @@ export default {
       title: "Contacto", lead: "Pregunta sobre programas, prensa, colaboración en investigación o el uso de este sitio.",
       form: "Enviar un mensaje", other: "Otras opciones", consultation: "Para una consulta personal o de una organización, usa la solicitud de consulta.",
       headquarters: "Para contactar directamente con la sede central de MLI, usa su sitio.", faq: "Quizá encuentres la respuesta en las preguntas frecuentes.",
+      emails: ["Investigación psicológica del liderazgo", "Investigación sobre desarrollo", "Colaboración en investigación", "Consultoría de investigación"],
+      emailsNote: "Estos correos son de la sede central, no de la sede coreana.",
     },
   },
   sources: {

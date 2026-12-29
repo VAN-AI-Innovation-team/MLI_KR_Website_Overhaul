@@ -33,7 +33,9 @@ export default {
   footer: {
     about: "We introduce theory and research in Korean and handle questions about programs and collaboration.",
     explore: "Explore", help: "Help", sources: "Original sites and sources", admin: "Administrator", faq: "FAQ", library: "Theory library",
-    info: "Organization details", infoText: "The legal name, address and main contact will appear here once confirmed.",
+    info: "Organization details", headquarters: "MLI headquarters",
+    infoText: "A leadership education and research institute since 2018.",
+    infoLink: "Organization details", contactLink: "How to get in touch",
   },
   about: {
     title: ["Between theory and life,", "a question connects us."], art: ["People", "Principle", "Practice"],
@@ -82,8 +84,14 @@ export default {
       what: "What we do", direction: "How to explore",
       sources: "Our sources", sourcesText: "We present the content of these original sites in Korean. We do not copy their claims or comments as they are.",
       person: "The person behind the theory", personLink: "See the profile",
-      pending: "Details being confirmed", pendingText: "We could not confirm these items from official sources. We will not guess before they are settled.",
-      pendingItems: ["History", "Official vision and mission", "Organization and people", "Official name of the Korean branch and its relationship with headquarters", "Address and main contact"],
+      info: "Organization details", infoText: "Based on what MLI headquarters and Kenneth-Maxwell Nance have published.",
+      facts: {
+        name: "Name", history: "History", historyText: "MLI describes itself as a global leadership education and research institute since 2018.",
+        mission: "Mission", missionText: "Quoted from the About MLI page.",
+        strategy: "Strategy", strategyText: "Rigorous research, exemplary leadership practice, methods for developing leaders, evidence-based practice, a definition of leadership, sharing LGT, and an academy to teach it.",
+        founder: "Founder", founderSource: "Source article", contact: "Contact", contactLink: "Headquarters email addresses and other options",
+      },
+      branchNote: "We found no published source for the Korean branch’s official name, legal entity, address, main contact or organization, so they are not listed here.",
     },
     programs: {
       title: "Programs", lead: "Choose the route that fits you: individual, organization or research collaboration.",
@@ -102,6 +110,8 @@ export default {
       title: "Contact", lead: "Ask about programs, press coverage, research collaboration or using this site.",
       form: "Send a message", other: "Other options", consultation: "For a personal or organizational consultation, use the consultation request.",
       headquarters: "To reach MLI headquarters directly, use the headquarters site.", faq: "You may find your answer in the FAQ first.",
+      emails: ["Psychological leadership research", "Development research", "Research collaboration", "Research consulting"],
+      emailsNote: "These addresses reach headquarters, not the Korean branch.",
     },
   },
   sources: {
