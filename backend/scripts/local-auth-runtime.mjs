@@ -57,7 +57,8 @@ export async function createLocalAuthRuntime({
         ADMIN_GOOGLE_SUBJECTS: adminSubjects.join(","),
         ADMIN_CODE_SHA256: await sha256(adminCode),
         ...(guide ? {
-          MLI_AI_ENABLED: 'true', ENABLE_PAID_APIS: 'false',
+          GUIDE_SMOKE: guide.smoke ? '1' : '0',
+          MLI_AI_ENABLED: guide.smoke ? 'true' : 'false', ENABLE_PAID_APIS: 'false',
           MLI_AI_RATE_SECRET: crypto.randomUUID(),
           MLI_AI_DAILY_NEURONS: String(guide.budget ?? 2500),
         } : {}),

@@ -8,7 +8,7 @@
   "rewrites": [
     {
       "source": "/api/:endpoint(.*)",
-      "destination": "/api"
+      "destination": "/api?__route=:endpoint"
     },
     {
       "source": "/:lang(ko|en|zh-cn|zh-CN|es|fr|ja)",

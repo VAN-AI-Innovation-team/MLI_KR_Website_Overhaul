@@ -11,7 +11,7 @@ process.env.NODE_ENV = "development";
 process.env.TURSO_DATABASE_URL = "file:./.mli-development.sqlite";
 process.env.BETTER_AUTH_SECRET = crypto.randomUUID() + crypto.randomUUID();
 const local = connect(process.env);
-await migrate(local);
+await migrate(local, "development");
 local.close();
 
 await preview({

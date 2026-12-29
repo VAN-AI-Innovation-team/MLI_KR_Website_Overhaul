@@ -2,7 +2,13 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { connect } from "../server/db.js";
 
-export async function migrate(db) {
+export async function migrate(db, environment) {
+  if (!["development", "preview", "production"].includes(environment)) throw new Error("Choose an environment");
+  await db.execute("CREATE TABLE IF NOT EXISTS mli_deployment (id INTEGER PRIMARY KEY CHECK (id = 1), environment TEXT NOT NULL)");
+  await db.execute({ sql: "INSERT OR IGNORE INTO mli_deployment VALUES (1, ?)", args: [environment] });
+  if ((await db.execute("SELECT environment FROM mli_deployment")).rows[0]?.environment !== environment) {
+    throw new Error("Wrong database environment");
+  }
   const ops = "../../backend/migrations/ops/";
   const migrations = ["../server/identity.sql", ops + "0002_intake.sql",
     ops + "0006_intake_protection.sql", ops + "0009_intake_management.sql"];
@@ -24,11 +30,11 @@ export async function migrate(db) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
     const db = connect(process.env);
-    await migrate(db);
+    await migrate(db, process.argv[2]);
     db.close();
     console.log("MLI database ready.");
   } catch {
-    console.error("Migration failed. Check the database configuration and schema.");
+    console.error("Migration failed. Check the database configuration, schema and target (preview or production).");
     process.exitCode = 1;
   }
 }

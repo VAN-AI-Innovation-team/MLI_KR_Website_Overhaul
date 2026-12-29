@@ -1,6 +1,7 @@
 import { useId, useRef, useState } from "react";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useSite } from "../site/SiteProvider.jsx";
+import { useData } from "../site/api.js";
 import { publicSite } from "../site/publicSite.js";
 import { useText } from "../i18n/index.js";
 
@@ -30,6 +31,13 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   const [receipt, setReceipt] = useState("");
   const [error, setError] = useState("");
 
+  const settings = useData("/api/intake/config");
+  if (settings.error || (settings.data && !settings.data.configured)) return <div className="actions">
+    <p role="alert">{text.errors.unavailable}</p>
+    <button type="button" className="button button--outline" onClick={settings.reload}>{common.retry}</button>
+  </div>;
+  if (!settings.data) return <p role="status">{common.loading}</p>;
+
   function described(name) {
     return invalid[name] ? { "aria-invalid": true, "aria-describedby": prefix + name } : {};
   }
@@ -53,9 +61,8 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
     onBusy(true);
     setError("");
     try {
-      const settings = await fetch("/api/intake/config", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      const config = await settings.json();
-      if (!settings.ok || !config.configured || (!publicSite && config.siteKey !== "isolated-local-site-key")) {
+      const config = settings.data;
+      if (!publicSite && config.siteKey !== "isolated-local-site-key") {
         setError(text.errors.unavailable);
         return;
       }

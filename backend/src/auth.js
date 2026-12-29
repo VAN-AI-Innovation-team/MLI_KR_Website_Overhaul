@@ -1,4 +1,6 @@
 import { verifyGoogle } from './google.js';
+import { reserveAttempts } from './rate.js';
+export { reserveAttempts };
 import {
   ADMIN_IDLE, ADMIN_TTL, CHALLENGE_TTL, MEMBER_TTL, LANGUAGES, HttpError,
   checkCsrf, config, csrfFor, equalStrings, json, publicUser, randomToken,
@@ -11,9 +13,6 @@ export const ROLE_PERMISSIONS = {
   moderator: ['moderation:write'],
   consultant: ['consultations:read', 'consultations:write'],
 };
-
-import { reserveAttempts } from './rate.js';
-export { reserveAttempts };
 
 function ipKey(request, scope) {
   // Cloudflare sets CF-Connecting-IP. Local requests share one local bucket.

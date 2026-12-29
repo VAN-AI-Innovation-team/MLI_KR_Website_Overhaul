@@ -45,11 +45,17 @@ async function route(request, client, secret, origin) {
   const digest = value => createHmac("sha256", secret).update(value).digest("hex");
   const rateKey = digest("ip:" + ip);
 
+  if (path === "/api/auth/config" && !write) {
+    await db.prepare("SELECT id FROM users UNION ALL SELECT id FROM account UNION ALL SELECT id FROM session LIMIT 0").all();
+    return json({ configured: true });
+  }
   if (path === "/api/intake/config" && !write) {
-    await db.prepare("SELECT id FROM consultations LIMIT 0").all();
+    if (process.env.PAUSE_INTAKE === "true") throw new HttpError(503, "UNAVAILABLE");
+    await db.prepare("SELECT id FROM consultations UNION ALL SELECT id FROM inquiries LIMIT 0").all();
     return json({ configured: true, privacyVersion: intake.privacyVersion });
   }
   if (post && ["/api/contacts", "/api/consultations"].includes(path)) {
+    if (process.env.PAUSE_INTAKE === "true") throw new HttpError(503, "UNAVAILABLE");
     const body = await readJson(request, 32_768);
     const kind = path.endsWith("contacts") ? "inquiries" : "consultations";
     onlyFields(body, ["name", "email", "preferredLanguage", "consent", ...(kind === "consultations"
@@ -90,7 +96,7 @@ async function route(request, client, secret, origin) {
     const membership = await db.prepare(staff.sql + " AND m.user_id = ?").bind(user.id).first();
     if (!membership) throw new HttpError(403, "FORBIDDEN");
     await reserveAttempts(db, ["inbox:" + user.id], 120, 60, now);
-    return routeAdmin(request, path, { OPS_DB: db, PAUSE_COMMUNITY_WRITES: "true" }, {
+    return routeAdmin(request, path, { OPS_DB: db, PAUSE_COMMUNITY_WRITES: "true", PAUSE_INTAKE: process.env.PAUSE_INTAKE }, {
       user, csrfToken, role: membership.role, permissions: ["consultations:read", "consultations:write"],
     }, now);
   }
@@ -101,7 +107,16 @@ let client;
 export default {
   async fetch(request) {
     try {
-      const { origin, pathname, hostname } = new URL(request.url);
+      // Vercel may pass the original URL or the rewritten function URL.
+      // Remove the routing key before the intake handlers validate query fields.
+      const url = new URL(request.url);
+      const target = url.searchParams.get("__route");
+      if (target) {
+        if (url.pathname === "/api" || url.pathname === "/api/index") url.pathname = "/api/" + target;
+        url.searchParams.delete("__route");
+        request = new Request(url, request);
+      }
+      const { origin, pathname, hostname } = url;
       if (pathname.startsWith("/api/guide/")) return json({ error: "AI_UNAVAILABLE" }, 503);
       const local = !process.env.VERCEL && process.env.NODE_ENV !== "production"
         && ["localhost", "127.0.0.1"].includes(hostname);
@@ -109,6 +124,9 @@ export default {
       const secret = process.env.BETTER_AUTH_SECRET;
       if (!secret || secret.length < 32) throw new HttpError(503, "UNAVAILABLE");
       client ??= connect(process.env);
+      const environment = process.env.VERCEL ? process.env.VERCEL_ENV : "development";
+      const deployment = (await client.execute("SELECT environment FROM mli_deployment WHERE id = 1")).rows[0];
+      if (!environment || environment !== deployment?.environment) throw new HttpError(503, "UNAVAILABLE");
       return await route(request, client, secret, origin);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.code }, error.status, error.headers);

@@ -72,6 +72,9 @@
   flex-wrap: wrap;
 }
 .guide-controls .button { white-space: normal; }
+@media (max-width: 1100px) {
+  .guide-status { display: none; }
+}
 .mobile-action-bar [aria-disabled] { cursor: default; color: var(--text-muted-on-dark); }
 .home-sections .board-entry { min-width: 0; }
 .home-sections .board-status {

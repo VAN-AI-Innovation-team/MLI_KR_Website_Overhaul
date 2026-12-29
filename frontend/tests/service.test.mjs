@@ -33,9 +33,15 @@ const register = credentials => post("auth/register", { ...credentials, privacy:
 test("credentials, revocation, durable receipts and staff-only processing", async () => {
   assert.throws(() => connect({ VERCEL: "1", TURSO_DATABASE_URL: file }));
   const db = connect(process.env);
-  await migrate(db);
-  await migrate(db);
+  await migrate(db, "development");
+  await migrate(db, "development");
+  await assert.rejects(migrate(db, "preview"), /Wrong database environment/);
   assert.equal((await post("guide/ask", {})).status, 503);
+  assert.equal((await call("auth/config")).data.configured, true);
+  process.env.PAUSE_INTAKE = "true";
+  assert.equal((await call("intake/config")).status, 503);
+  assert.equal((await post("contacts", {})).status, 503);
+  delete process.env.PAUSE_INTAKE;
   const first = credentials("synthetic1");
   const second = credentials("synthetic2");
   assert.equal((await register({ ...first, role: "consultant" })).status, 400);
@@ -80,6 +86,9 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   assert.equal((await post("consultations", body, { key })).data.receiptNumber, saved.data.receiptNumber);
   assert.equal((await call("me", logged)).data.user.nickname, profile.nickname);
   assert.equal((await call("admin/dashboard", operator)).status, 403);
+  const rewritten = await service.fetch(new Request(origin + "/api?__route=admin%2Fdashboard",
+    { headers: { origin, cookie: operator.cookie } }));
+  assert.equal(rewritten.status, 403);
   await db.execute({ sql: "INSERT INTO admin_memberships(user_id,role,is_active) VALUES (?, 'consultant', 1)",
     args: [operator.data.user.id] });
   const session = await call("admin/session", operator);
@@ -111,11 +120,22 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   for (let i = 0; i < 3; i++) await post("contacts", { name: body.name, email: body.email, message: "문의 " + i,
     inquiryType: "general", consent }, { key: crypto.randomUUID() });
   assert.equal((await post("consultations", body, { key: crypto.randomUUID() })).status, 429);
+  for (let i = 0; i < 9; i++) {
+    assert.equal((await post("auth/login", credentials(first.username))).status, 401);
+  }
+  assert.equal((await post("auth/login", first)).status, 429);
+  process.env.VERCEL = "1";
+  process.env.VERCEL_ENV = "production";
+  assert.equal((await call("admin/dashboard", staff)).status, 503);
+  delete process.env.VERCEL;
+  delete process.env.VERCEL_ENV;
   db.close();
 });
 
 test("missing configuration cannot acknowledge a submission", async () => {
   delete process.env.BETTER_AUTH_SECRET;
+  assert.equal((await call("auth/config")).status, 503);
+  assert.equal((await call("intake/config")).status, 503);
   const result = await post("contacts", {});
   assert.equal(result.status, 503);
   assert.equal(result.data.receiptNumber, undefined);

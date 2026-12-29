@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { api, write, useTask } from "./api.js";
+import { api, write, useTask, useData } from "./api.js";
 import { publicSite } from "./publicSite.js";
 import { go } from "./routes.js";
 import { useText } from "../i18n/index.js";
@@ -97,6 +97,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
         throw new Error(text.sessionError);
       }
       setSession(next);
+      setRegister(false);
       setAccount(false);
       setWriting(account === "write");
       channel.current?.postMessage("updated");
@@ -168,7 +169,13 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
 
 function LoginForm({ focusUsername = false }) {
   const { login, authBusy, register, toggleRegistration } = useSite();
-  const { account: text } = useText();
+  const { account: text, errors, common } = useText();
+  const config = useData(publicSite ? "/api/auth/config" : null);
+  if (publicSite && (config.error || (config.data && !config.data.configured))) return <div className="actions">
+    <p role="alert">{errors.UNAVAILABLE}</p>
+    <button type="button" onClick={config.reload}>{common.retry}</button>
+  </div>;
+  if (publicSite && !config.data) return <p role="status">{text.checkingShort}</p>;
   return <form className="fields sign-in" method="post" onSubmit={event => login(event, register)} aria-busy={authBusy} key={String(register)}>
     {publicSite && <p className="quiet">{text.rules}</p>}
     <label>{text.username}
