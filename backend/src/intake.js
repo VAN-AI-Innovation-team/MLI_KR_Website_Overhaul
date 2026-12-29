@@ -1,4 +1,4 @@
-import { reserveAttempts } from './auth.js';
+import { reserveAttempts } from './rate.js';
 import { LANGUAGES, HttpError, json, originConfig, sha256 } from './http.js';
 import { verifyTurnstile } from './turnstile.js';
 
@@ -132,12 +132,22 @@ function receipt(row, requestHash, replayed) {
 
 export async function submitIntake(request, env, body, kind, now, turnstileFetch) {
   const settings = intakeSettings(env);
-  await reserveAttempts(env.OPS_DB, [`intake:ip:${request.headers.get('CF-Connecting-IP') ?? 'local'}`], 20, 600, now);
+  return receiveIntake(request, env.OPS_DB, body, kind, now, settings,
+    request.headers.get('CF-Connecting-IP') ?? 'local', async () => {
+      await verifyTurnstile(request, env, body.turnstileToken, INTAKE[kind].target, now, turnstileFetch);
+      return sha256(body.turnstileToken);
+    });
+}
+
+// Both deployments share validation, retry semantics, rate limits and atomic writes.
+// The Worker also requires a single-use Turnstile redemption in the same batch.
+export async function receiveIntake(request, db, body, kind, now, settings, client, verify) {
+  await reserveAttempts(db, [`intake:ip:${client}`], 20, 600, now);
   const key = request.headers.get('Idempotency-Key');
   if (!/^[A-Za-z0-9_-]{16,128}$/.test(key ?? '')) throw new HttpError(400, 'IDEMPOTENCY_KEY_REQUIRED');
   const record = normalize(body, kind);
   const requestHash = await sha256(JSON.stringify(record));
-  const lookup = () => env.OPS_DB.prepare(`SELECT receipt_number, request_hash, created_at FROM ${kind} WHERE idempotency_key = ?`).bind(key).first();
+  const lookup = () => db.prepare(`SELECT receipt_number, request_hash, created_at FROM ${kind} WHERE idempotency_key = ?`).bind(key).first();
   const existing = await lookup();
   // A lost success response can be retried with the same key and content even
   // after its one-use Turnstile token or preferred appointment has expired.
@@ -149,9 +159,8 @@ export async function submitIntake(request, env, body, kind, now, turnstileFetch
   if (kind === 'consultations' && [record.preferred_time_1, record.preferred_time_2].some(value => value !== null && value <= now)) {
     throw new HttpError(400, 'PREFERRED_TIME_IN_PAST');
   }
-  await reserveAttempts(env.OPS_DB, [`intake:email:${record.email.toLowerCase()}`], 5, 3600, now);
-  await verifyTurnstile(request, env, body.turnstileToken, INTAKE[kind].target, now, turnstileFetch);
-  const tokenHash = await sha256(body.turnstileToken);
+  await reserveAttempts(db, [`intake:email:${record.email.toLowerCase()}`], 5, 3600, now);
+  const tokenHash = verify ? await verify() : null;
   const id = crypto.randomUUID();
   const receiptNumber = `${INTAKE[kind].prefix}-${new Date(now * 1000).toISOString().slice(0, 10).replaceAll('-', '')}-${crypto.randomUUID().replaceAll('-', '').slice(0, 16).toUpperCase()}`;
   const stored = {
@@ -163,12 +172,12 @@ export async function submitIntake(request, env, body, kind, now, turnstileFetch
   };
   const columns = Object.keys(stored);
   try {
-    await env.OPS_DB.batch([
-      env.OPS_DB.prepare('DELETE FROM intake_token_redemptions WHERE token_hash IN (SELECT token_hash FROM intake_token_redemptions WHERE expires_at <= ? LIMIT 100)').bind(now),
-      env.OPS_DB.prepare('DELETE FROM auth_rate_limits WHERE key_hash IN (SELECT key_hash FROM auth_rate_limits WHERE reset_at <= ? LIMIT 100)').bind(now),
-      env.OPS_DB.prepare(`INSERT INTO ${kind} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).bind(...Object.values(stored)),
-      env.OPS_DB.prepare('INSERT INTO intake_token_redemptions (token_hash, consumed_at, expires_at) VALUES (?, ?, ?)').bind(tokenHash, now, now + 600),
-      env.OPS_DB.prepare(`INSERT INTO audit_events
+    await db.batch([
+      db.prepare('DELETE FROM intake_token_redemptions WHERE token_hash IN (SELECT token_hash FROM intake_token_redemptions WHERE expires_at <= ? LIMIT 100)').bind(now),
+      db.prepare('DELETE FROM auth_rate_limits WHERE key_hash IN (SELECT key_hash FROM auth_rate_limits WHERE reset_at <= ? LIMIT 100)').bind(now),
+      db.prepare(`INSERT INTO ${kind} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`).bind(...Object.values(stored)),
+      ...(tokenHash ? [db.prepare('INSERT INTO intake_token_redemptions (token_hash, consumed_at, expires_at) VALUES (?, ?, ?)').bind(tokenHash, now, now + 600)] : []),
+      db.prepare(`INSERT INTO audit_events
         (id, actor_kind, action, target_type, target_id, next_state, request_id, created_at)
         VALUES (?, 'system', 'intake.submitted', ?, ?, 'new', ?, ?)`)
         .bind(crypto.randomUUID(), INTAKE[kind].target, id, crypto.randomUUID(), now),
@@ -176,7 +185,8 @@ export async function submitIntake(request, env, body, kind, now, turnstileFetch
   } catch (error) {
     const winner = await lookup();
     if (winner) return receipt(winner, requestHash, true);
-    const redeemed = await env.OPS_DB.prepare('SELECT token_hash FROM intake_token_redemptions WHERE token_hash = ?').bind(tokenHash).first();
+    if (!tokenHash) throw error;
+    const redeemed = await db.prepare('SELECT token_hash FROM intake_token_redemptions WHERE token_hash = ?').bind(tokenHash).first();
     if (redeemed) throw new HttpError(403, 'TURNSTILE_REUSED');
     throw error;
   }

@@ -1,3 +1,4 @@
+import { publicSite } from "./publicSite.js";
 import { go } from "./routes.js";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useState } from "react";
@@ -93,6 +94,7 @@ function Detail({ kind, item, people, reload, history }) {
         <dt>소식 수신</dt><dd>{item.marketingOptIn ? "동의 · " + item.marketingConsentVersion + " · " + when(item.marketingConsentedAt,true) : "미동의"}</dd>
       </>}
       <dt>개인정보 동의</dt><dd>{item.privacyConsentVersion} · {when(item.privacyConsentedAt,true)}</dd>
+      {publicSite && <><dt>보관 만료</dt><dd>{when(item.retentionUntil, true)}</dd></>}
       <dt>마지막 처리</dt><dd>{when(item.updatedAt,true)}</dd>
       <dt>실제 연락</dt><dd>{when(item.contactedAt,true) || "연락 전"}</dd>
     </dl>
@@ -122,7 +124,53 @@ function Detail({ kind, item, people, reload, history }) {
       <div className="actions"><button className="solid" disabled={task.busy}>변경 사항 저장</button>
         <button type="button" disabled={task.busy} onClick={reload}>다시 불러오기</button></div>
     </form>}
+    {publicSite && can("consultations:write") && item.retentionUntil &&
+      <Disposal kind={kind} item={item} />}
   </article>;
+}
+
+function Disposal({ kind, item }) {
+  const { admin, refresh } = useSite();
+  const task = useTask();
+  const [receipt, setReceipt] = useState("");
+  if (item.retentionUntil > Date.now() / 1000) return null;
+  function dispose(event) {
+    event.preventDefault();
+    if (receipt !== item.receiptNumber) return;
+    task.run(async () => {
+      const result = await write(admin, endpoint(kind) + "/" + item.id,
+        { version: item.version, receiptNumber: receipt, confirmed: true }, "DELETE");
+      if (!result.disposed) throw new Error("파기 여부를 확인할 수 없습니다.");
+      go("admin/dashboard");
+      refresh("만료된 접수 건을 파기했습니다.");
+    });
+  }
+  return <details className="panel">
+    <summary>90일 보관 만료 · 개별 파기</summary>
+    <form className="fields" onSubmit={dispose} autoComplete="off">
+      <p>접수 원문, 연락처, 내부 메모와 처리 이력을 삭제합니다. 이 작업은 되돌릴 수 없습니다.</p>
+      <label>확인한 접수번호 입력<input required value={receipt} onChange={event => setReceipt(event.target.value)} /></label>
+      <label className="check"><input type="checkbox" required />대상과 만료 시각을 확인했습니다.</label>
+      <button type="submit" className="danger" disabled={task.busy || receipt !== item.receiptNumber}>이 접수 건 영구 파기</button>
+      <ErrorLine error={task.error} />
+    </form>
+  </details>;
+}
+
+function RetentionQueue() {
+  const { revision } = useSite();
+  const due = useData("/api/admin/retention", revision);
+  return <section className="panel list">
+    <h2>보관 기한 만료 · 접수 후 90일</h2>
+    <Loaded query={due}>{({ items, more }) => <>
+      {items.length === 0 && <p>기한이 지난 접수가 없습니다.</p>}
+      {items.map(row => <a className="entry" key={row.id} href={"#admin/" + row.kind + "/" + row.id}>
+        <strong>{row.kind === "consultations" ? "상담" : "문의"} · {row.receiptNumber}</strong>
+        <span>접수 {when(row.createdAt, true)} · 만료 {when(row.retentionUntil, true)} (한국시간)</span>
+      </a>)}
+      {more && <p>만료 순으로 20건을 표시합니다. 파기한 뒤 다음 건을 확인하세요.</p>}
+    </>}</Loaded>
+  </section>;
 }
 
 const endpoint = kind => "/api/admin/" + (kind === "inquiries" ? "contacts" : kind);
@@ -136,6 +184,7 @@ export function Dashboard() {
     {Object.values(paused).some(Boolean) && <p role="status">서버 설정으로 일시 중지된 기능 · {[
       paused.intake && "신규 접수", paused.community && "회원 글·댓글 작성", paused.ai && "AI 생성"
     ].filter(Boolean).join(" · ")}</p>}
+    {publicSite && <RetentionQueue />}
     <div className="metrics">
       {Object.entries(metrics).map(([key,label]) => <a key={key} href={"#admin/consultations/" + key}>
         <span>{label}</span><strong>{counts[key]}<small>건</small></strong>

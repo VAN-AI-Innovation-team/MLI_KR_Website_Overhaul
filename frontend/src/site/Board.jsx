@@ -288,6 +288,10 @@ export function Mine({ tab }) {
   const view = ["profile","comments"].includes(tab) ? tab : "posts";
   const [compose, setCompose] = useState(false);
   if (!member) return <Gate />;
+  if (publicSite) return <div className="panel">
+    <h2>{member.user.nickname}</h2><p>{account.language} · {member.user.preferredLanguage}</p>
+    <button onClick={openAccount}>{text.editProfile}</button>
+  </div>;
   return <>
     <Tabs label={text.select} items={{ "mine/posts": text.posts, "mine/comments": text.comments, "mine/profile": text.profile }} current={"mine/" + view} />
     <div className="tool-row"><a href="#community" className="text-action">{text.community}</a>

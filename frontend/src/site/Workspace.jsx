@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { copy } from "../../../backend/demo/guide-copy.js";
 import { useSite } from "./SiteProvider.jsx";
 import { TextLanguage, useText } from "../i18n/index.js";
-import { publicSite } from "./publicSite.js";
 import ExternalLink from "../components/ExternalLink.jsx";
 import Page from "../components/pages/Page.jsx";
 import { NOT_FOUND, boardTypes, isId } from "./routes.js";
@@ -18,7 +17,7 @@ function Library({ faq }) {
   const words = copy[language];
   const { library, notice } = useText();
   const guide = notice.ai;
-  const entries = publicSite ? [notice.publicFaq, notice.publicFaqIntake, ...words.faq] : words.faq;
+  const entries = words.faq;
   const [offset, setOffset] = useState(0);
   const resources = useData(faq ? null : "/api/knowledge?locale=" + language + "&limit=10&offset=" + offset, revision);
   const info = useInfoDialog();

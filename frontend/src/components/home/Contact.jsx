@@ -1,7 +1,6 @@
 import { useInfoDialog } from "../InfoDialog.jsx";
 import { useText } from "../../i18n/index.js";
 import { HEADQUARTERS_CONTACT } from "../../data/sources.js";
-import { publicSite } from "../../site/publicSite.js";
 import ExternalLink from "../ExternalLink.jsx";
 
 export default function Contact() {
@@ -22,9 +21,9 @@ export default function Contact() {
             <span className="serif">{contact.title[1]}</span>
           </h2>
           <div>
-            <p>{publicSite ? contact.textClosed : contact.text}</p>
+            <p>{contact.text}</p>
             <button type="button" className="primary-button" onClick={() => dialog.open("inquiry")}>
-              {publicSite ? contact.buttonClosed : contact.button} <span aria-hidden="true">→</span>
+              {contact.button} <span aria-hidden="true">→</span>
             </button>
             <ExternalLink className="text-link" href={HEADQUARTERS_CONTACT}>{contact.headquarters}</ExternalLink>
           </div>

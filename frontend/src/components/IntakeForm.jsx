@@ -1,10 +1,9 @@
 import { useId, useRef, useState } from "react";
 import { LANGUAGES } from "../i18n/languages.js";
 import { useSite } from "../site/SiteProvider.jsx";
+import { useData } from "../site/api.js";
 import { publicSite } from "../site/publicSite.js";
 import { useText } from "../i18n/index.js";
-import { HEADQUARTERS_CONTACT } from "../data/sources.js";
-import ExternalLink from "./ExternalLink.jsx";
 
 function problem(field, invalid) {
   if (field.type === "checkbox") return field.checked || !field.required ? "" : invalid.consent;
@@ -32,11 +31,12 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   const [receipt, setReceipt] = useState("");
   const [error, setError] = useState("");
 
-  if (publicSite) return <div className="dialog-body">
-    <p className="dialog-callout" role="status">{consultation ? text.closedConsultation : text.closedInquiry}</p>
-    <p>{consultation ? text.closedConsultationText : text.closedInquiryText}</p>
-    <p><ExternalLink href={HEADQUARTERS_CONTACT}>{text.headquarters}</ExternalLink></p>
+  const settings = useData("/api/intake/config");
+  if (settings.error || (settings.data && !settings.data.configured)) return <div className="actions">
+    <p role="alert">{text.errors.unavailable}</p>
+    <button type="button" className="button button--outline" onClick={settings.reload}>{common.retry}</button>
   </div>;
+  if (!settings.data) return <p role="status">{common.loading}</p>;
 
   function described(name) {
     return invalid[name] ? { "aria-invalid": true, "aria-describedby": prefix + name } : {};
@@ -61,9 +61,8 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
     onBusy(true);
     setError("");
     try {
-      const settings = await fetch("/api/intake/config", { cache: "no-store", signal: AbortSignal.timeout(8000) });
-      const config = await settings.json();
-      if (!settings.ok || !config.configured || config.siteKey !== "isolated-local-site-key") {
+      const config = settings.data;
+      if (!publicSite && config.siteKey !== "isolated-local-site-key") {
         setError(text.errors.unavailable);
         return;
       }
@@ -72,20 +71,20 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
         email: fields.get("email"),
         preferredLanguage: replyLanguage,
         consent: { privacy: fields.has("privacy"), privacyVersion: config.privacyVersion },
-        turnstileToken: config.actions[kind] + ":" + crypto.randomUUID(),
+        ...(!publicSite && { turnstileToken: config.actions[kind] + ":" + crypto.randomUUID() }),
       };
       if (consultation) {
         body.consultationType = fields.get("type");
         body.topic = fields.get("message");
-        body.phone = fields.get("phone") || null;
-        body.organization = fields.get("organization") || null;
-        body.jobTitle = fields.get("jobTitle") || null;
         body.preferredTimezone = "Asia/Seoul";
         for (const key of ["preferredTime1", "preferredTime2"]) {
           const value = fields.get(key);
           body[key] = value ? Date.parse(value + "+09:00") / 1000 : null;
         }
-        if (fields.has("marketing")) {
+        if (!publicSite) {
+          for (const key of ["phone", "organization", "jobTitle"]) body[key] = fields.get(key) || null;
+        }
+        if (!publicSite && fields.has("marketing")) {
           body.consent.marketing = true;
           body.consent.marketingVersion = config.marketingVersion;
         }
@@ -102,7 +101,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
         signal: AbortSignal.timeout(15000),
       });
       const result = await response.json();
-      if (response.ok && result.receiptNumber) {
+      if (response.ok && typeof result.receiptNumber === "string" && result.receiptNumber.length > 0) {
         setReceipt(result.receiptNumber);
         refresh();
       } else if (result.error === "PREFERRED_TIME_IN_PAST") {
@@ -142,6 +141,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
       if (invalid[name]) setInvalid(({ [name]: _, ...rest }) => rest);
     }}>
       <fieldset disabled={busy}>
+        {settings.data.preview && <p role="note">{text.preview}</p>}
         <div className="intake-person">
           <label>{text.name}<input name="name" maxLength={100} autoComplete="name" required {...described("name")} /><Problem {...problemProps("name")} /></label>
           <label>{text.email}<input name="email" type="email" maxLength={254} autoComplete="email" required {...described("email")} /><Problem {...problemProps("email")} /></label>
@@ -165,7 +165,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
             <label>{text.time2}<input name="preferredTime2" type="datetime-local" /></label>
           </div>
           <p className="intake-tip">{text.timeTip}</p>
-          {category === "organization" && <>
+          {!publicSite && category === "organization" && <>
             <div className="intake-person">
               <label>{text.organization}<input name="organization" maxLength="200" autoComplete="off" /></label>
               <label>{text.jobTitle}<input name="jobTitle" maxLength="100" autoComplete="off" /></label>
@@ -175,9 +175,9 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
         </>}
         <label className="intake-privacy">
           <input type="checkbox" name="privacy" required {...described("privacy")} />
-          <span>{text.privacy} <Problem {...problemProps("privacy")} /></span>
+          <span>{publicSite ? text.storage : text.privacy} <Problem {...problemProps("privacy")} /></span>
         </label>
-        {consultation && <label className="intake-privacy">
+        {consultation && !publicSite && <label className="intake-privacy">
           <input type="checkbox" name="marketing" />
           {text.marketing}
         </label>}

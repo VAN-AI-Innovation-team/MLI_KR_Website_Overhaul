@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { api, write, useTask } from "./api.js";
+import { api, write, useTask, useData } from "./api.js";
 import { publicSite } from "./publicSite.js";
 import { go } from "./routes.js";
 import { useText } from "../i18n/index.js";
@@ -19,6 +19,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
   const [session, setSession] = useState(guest);
   const [ready, setReady] = useState(false);
   const [account, setAccount] = useState(showLogin);
+  const [register, setRegister] = useState(false);
   const [writing, setWriting] = useState(false);
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
@@ -73,24 +74,30 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
     };
   }, []);
 
-  function login(event) {
+  function login(event, register = false) {
     event.preventDefault();
-    if (publicSite) return;
     const fields = event.currentTarget.elements;
     const username = fields.namedItem("username").value;
     const password = fields.namedItem("password").value;
     fields.namedItem("password").value = "";
     task.run(async () => {
-      const { nonce, csrfToken } = await api("/api/auth/challenge", { method: "POST" });
-      const signedIn = await api("/api/auth/local", {
-        method: "POST", body: { username, password, nonce, csrfToken },
-      });
+      const credentials = { username, password };
+      let signedIn;
+      if (publicSite) {
+        signedIn = await api(register ? "/api/auth/register" : "/api/auth/login", {
+          method: "POST", body: register ? { ...credentials, privacy: fields.namedItem("privacy").checked, language } : credentials,
+        });
+      } else {
+        const { nonce, csrfToken } = await api("/api/auth/challenge", { method: "POST" });
+        signedIn = await api("/api/auth/local", { method: "POST", body: { ...credentials, nonce, csrfToken } });
+      }
       ++serial.current;
       const next = await readSession();
       if (next.member?.user.id !== signedIn.user.id) {
         throw new Error(text.sessionError);
       }
       setSession(next);
+      setRegister(false);
       setAccount(false);
       setWriting(account === "write");
       channel.current?.postMessage("updated");
@@ -135,18 +142,19 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
       refresh(text.saved);
     });
   }
-  function openAccount(intent) { task.clear(); setAccount(intent === "write" ? "write" : true); }
+  function openAccount(intent) { task.clear(); setRegister(false); setAccount(intent === "write" ? "write" : true); }
   function closeAccount() { task.clear(); setAccount(false); }
   const can = permission => Boolean(admin?.permissions?.includes(permission));
   const value = { member, admin, can, ready, revision, refresh, notify, language, changeLanguage,
-    openAccount, login, logout, accountOpen: Boolean(account), verifyAdmin, writing, setWriting, authBusy: task.busy || !ready, authError: account ? "" : task.error };
+    openAccount, login, logout, register, toggleRegistration: () => { setRegister(!register); task.clear(); }, accountOpen: Boolean(account), verifyAdmin, writing, setWriting, authBusy: task.busy || !ready, authError: account ? "" : task.error };
 
   return <Site.Provider value={value}>
     {children}
     {notice && <div className="site-notice" role="status">{notice}</div>}
-    {account && <Modal title={member ? text.title : text.login} close={closeAccount} busy={task.busy}>
+    {account && <Modal title={member ? text.title : register ? text.register : text.login} close={closeAccount} busy={task.busy}>
       {!ready ? <p>{text.checking}</p> : <>
         {member && <form className="fields" key={member.user.id} onSubmit={updateProfile}>
+          {publicSite && <p className="quiet">{text.identifier}<br /><bdi>{member.user.id}</bdi></p>}
           <label>{text.nickname}<input name="nickname" required maxLength="40" defaultValue={member.user.nickname} /></label>
           <label>{text.language}<select name="preferredLanguage" defaultValue={member.user.preferredLanguage}><Languages /></select></label>
           <div className="actions"><button disabled={task.busy} className="solid">{text.save}</button>
@@ -161,19 +169,27 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
 }
 
 function LoginForm({ focusUsername = false }) {
-  const { login, authBusy } = useSite();
-  const { account: text } = useText();
-  if (publicSite) return <p role="status">{text.closed}</p>;
-  return <form className="fields sign-in" method="post" onSubmit={login} aria-busy={authBusy}>
+  const { login, authBusy, register, toggleRegistration } = useSite();
+  const { account: text, errors, common } = useText();
+  const config = useData(publicSite ? "/api/auth/config" : null);
+  if (publicSite && (config.error || (config.data && !config.data.configured))) return <div className="actions">
+    <p role="alert">{errors.UNAVAILABLE}</p>
+    <button type="button" onClick={config.reload}>{common.retry}</button>
+  </div>;
+  if (publicSite && !config.data) return <p role="status">{text.checkingShort}</p>;
+  return <form className="fields sign-in" method="post" onSubmit={event => login(event, register)} aria-busy={authBusy} key={String(register)}>
+    {publicSite && <p className="quiet">{text.rules}</p>}
     <label>{text.username}
-      <input name="username" type="text" required maxLength={64} autoComplete="username" autoFocus={focusUsername}
+      <input name="username" type="text" required maxLength={publicSite ? 32 : 64} pattern={publicSite ? "[A-Za-z0-9_]{4,32}" : undefined} autoComplete="username" autoFocus={focusUsername}
         autoCapitalize="none" spellCheck={false} disabled={authBusy} />
     </label>
     <label>{text.password}
       <input name="password" type="password" required maxLength={128}
-        autoComplete="current-password" disabled={authBusy} />
+        minLength={publicSite ? 12 : undefined} autoComplete={register ? "new-password" : "current-password"} disabled={authBusy} />
     </label>
-    <button type="submit" className="solid" disabled={authBusy}>{authBusy ? text.loggingIn : text.login}</button>
+    {register && <label className="check"><input type="checkbox" name="privacy" required disabled={authBusy} />{text.consent}</label>}
+    <button type="submit" className="solid" disabled={authBusy}>{authBusy ? text.loggingIn : register ? text.register : text.login}</button>
+    {publicSite && <button type="button" onClick={toggleRegistration} disabled={authBusy}>{register ? text.login : text.register}</button>}
   </form>;
 }
 
@@ -184,6 +200,7 @@ export function Gate({ adminOnly = false }) {
   return <section className="panel gate">
     <h2>{adminOnly ? "관리자 인증" : text.gate}</h2>
     {!member && <>
+      {publicSite && adminOnly && <p className="quiet">접수 담당자 계정으로 로그인해 주세요.</p>}
       {!publicSite && <p className="quiet">{adminOnly ? "운영자 계정으로 로그인한 후 관리자 코드를 입력해 주세요."
         : text.gateText}</p>}
       {!accountOpen && <LoginForm />}
@@ -192,10 +209,10 @@ export function Gate({ adminOnly = false }) {
       <div className="actions"><span>현재 계정 · {member.user.nickname}</span>
         <button type="button" disabled={authBusy} onClick={logout}>로그아웃</button></div>
       <p className="quiet">일반 회원으로 로그인했다면 로그아웃 후 운영자 계정으로 다시 로그인해 주세요.</p>
-      <form onSubmit={verifyAdmin} className="fields" method="post" autoComplete="off">
+      {!publicSite && <form onSubmit={verifyAdmin} className="fields" method="post" autoComplete="off">
         <label>관리자 코드<input name="code" type="password" required maxLength={128} autoComplete="off" /></label>
         <button className="solid" disabled={authBusy}>인증하고 입장</button>
-      </form>
+      </form>}
     </>}
     <ErrorLine error={authError} />
   </section>;

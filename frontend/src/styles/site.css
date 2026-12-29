@@ -67,7 +67,7 @@ body:has(dialog[open]) { overflow: hidden; }
 }
 .site-ui .panel.list { padding: .5rem 1.35rem; gap: 0; }
 .site-ui .gate { max-width: 600px; }
-.site-ui .sign-in input { font-size: 1rem; min-height: 3rem; }
+.site-ui .sign-in input:not([type=checkbox]) { font-size: 1rem; min-height: 3rem; }
 .site-ui .sign-in button { min-height: 3rem; margin-top: .35rem; }
 .metrics, .case-filters, .case-facts { display: grid; gap: 1rem; min-width: 0; }
 .metrics { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -112,7 +112,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .site-ui textarea { resize: vertical; }
 .site-ui :is(input,textarea)::placeholder { color: #9cb2c8; }
 .site-ui .check { display: flex; align-items:center; gap:.55rem; }
-.site-ui input[type=checkbox] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent-light); }
+.site-ui input[type=checkbox] { flex-shrink: 0; width: 1.15rem; height: 1.15rem; accent-color: var(--accent-light); }
 .site-ui :is(.actions,.section-top) > select { width: auto; }
 .site-ui .search { flex: 1; max-width: 28rem; }
 .site-ui .search input { flex: 1; }

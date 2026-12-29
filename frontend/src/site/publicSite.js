@@ -1,7 +1,7 @@
 import { currentText } from "../i18n/index.js";
 import { PERSPECTIVES } from "../data/perspectives.js";
 
-// The public build has no account, intake or database credentials.
+// Only the resource library and read-only boards are static.
 export const publicSite = import.meta.env?.MODE === "public-site";
 
 const theory = {
@@ -17,10 +17,9 @@ const material = [theory, ...PERSPECTIVES.map(item => ({
 
 // Keep public browsing independent of the Worker. Never fabricate members,
 // applications, community activity or an acknowledgement for a write.
-export function publicRead(path, method, optional) {
+export function publicRead(path, method) {
   if (method === "GET") {
     const url = new URL(path, "https://site.invalid");
-    if (url.pathname === "/api/me" && optional) return null;
     if (url.pathname === "/api/knowledge") return { items: material, nextOffset: null };
     if (url.pathname === "/api/posts") return { items: [], nextOffset: null };
     if (url.pathname.startsWith("/api/posts/")) throw new Error(currentText().errors.publicPost);

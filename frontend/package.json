@@ -15,9 +15,14 @@
     "preview:public": "npm run build:public && vite preview --mode public-site --outDir dist/mli-korea-van --host 127.0.0.1 --port 8794 --strictPort",
     "test": "node --test",
     "lint": "eslint .",
-    "format": "prettier --write"
+    "format": "prettier --write",
+    "db:migrate": "node scripts/migrate.mjs",
+    "preview:service": "npm run build:vercel && node scripts/preview-service.mjs"
   },
   "dependencies": {
+    "@libsql/client": "^0.18.0",
+    "better-auth": "^1.7.32",
+    "drizzle-orm": "^0.45.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

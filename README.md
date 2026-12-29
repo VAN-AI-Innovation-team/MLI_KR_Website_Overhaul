@@ -6,9 +6,9 @@
 
 이전 주소인 `mli-korea-van.vercel.app`은 다른 Vercel 계정의 사이트입니다. 이 저장소의 최신 내용은 위 주소에서 확인하세요.
 
-Vercel에는 공개 자료와 메뉴 안내 화면만 배포했습니다. AI 답변은 준비 중입니다. 서버에 질문이나 연락처를 전송하지 않습니다. Google 로그인, 상담·문의 저장, 회원 글쓰기, 관리자 처리 및 생성형 AI는 운영 서버 연결 전까지 공개판에서 사용할 수 없습니다. 아래의 회원·관리자 검증 순서는 PC에서 실행한 통합 서버 기준입니다.
+Vercel판은 회원 가입·로그인, 상담·문의 접수 및 담당자 전용 접수함을 지원합니다. [운영 설정과 검증 절차](docs/vercel-service.md)에 따라 DB, 서버 전용 환경 변수, 담당자 계정을 먼저 준비합니다. 미설정 상태에서는 접수할 수 없습니다. AI 답변은 준비 중이며 회원 글쓰기는 로컬 통합 서버에서만 시연합니다.
 
-공개판에서는 모든 화면 위쪽에 이용할 수 없는 기능을 안내합니다. macOS와 Linux에서 공개판을 미리 보려면 `npm --prefix frontend run preview:public`을 실행하고 [미리보기](http://127.0.0.1:8794/)를 엽니다.
+PC에서는 `npm --prefix frontend ci` 후 `npm --prefix frontend run preview:service`를 실행하고 [로컬 미리보기](http://127.0.0.1:8795/)를 엽니다. 합성 데이터만 입력하세요.
 
 ### 배포
 
@@ -24,13 +24,15 @@ Vercel 프로젝트 `mli-korea-van-team`이 이 GitHub 저장소에 연결되어
 | Install Command · Build Command · Output Directory | 덮어쓰지 않음 (`vercel.json`의 `npm ci`, `npm run build:vercel`, `dist/mli-korea-van` 사용) |
 | Node.js Version | 24.x |
 | Production Branch | `main` |
-| Environment Variables | 없음 |
+| Environment Variables | [환경별 Turso DB 및 Better Auth 설정](docs/vercel-service.md) |
 
-공개판을 PC에서 빌드하려면 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 결과는 `frontend/dist/mli-korea-van/`에 생깁니다. 자동 배포를 쓸 수 없을 때는 이 폴더를 그대로 배포할 수 있도록 주소와 헤더 설정도 함께 복사합니다.
+공개판을 PC에서 빌드하려면 저장소 루트에서 `npm.cmd --prefix frontend ci`와 `npm.cmd --prefix frontend run build:public`을 차례로 실행합니다. 결과는 `frontend/dist/mli-korea-van/`에 생깁니다. 이 폴더만으로는 API가 제공되지 않습니다. Vercel에서 Git 저장소의 함수를 함께 빌드합니다.
 
 없는 주소는 상태 코드 404와 함께 안내 화면을 보여 줍니다. 새 페이지 주소를 추가할 때는 `frontend/src/site/routes.js`와 `frontend/vercel.json`의 `rewrites`를 함께 고치고 `npm --prefix frontend test`로 확인합니다. `preview:public` 미리보기는 같은 화면을 보여 주지만 상태 코드는 200입니다.
 
-## 통합 서버
+## 기존 Cloudflare 로컬 통합 서버
+
+이하의 임시 계정, 코드와 초기화 방식은 로컬 데모 전용입니다. Vercel 운영과는 별개입니다.
 
 회원 로그인, 상담·문의 접수, 게시판 검수와 발행, 다국어 가이드를 한 사이트에서 확인할 수 있습니다. React 화면과 Cloudflare Workers 백엔드가 같은 주소에서 동작합니다.
 

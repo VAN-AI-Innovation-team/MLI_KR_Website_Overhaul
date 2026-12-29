@@ -4,6 +4,7 @@ import { currentText, fill } from "../i18n/index.js";
 
 // Messages that only operators can see. Visitor-facing errors are in src/i18n/messages.
 const adminErrors = {
+  DISPOSAL_CONFLICT: "보관 기한, 접수번호 또는 변경 이력을 확인하고 다시 불러와 주세요.",
   ADMIN_AUTH_FAILED: "허용된 운영자 계정과 코드를 확인해 주세요.",
   INVALID_SCHEDULE: "예약 발행 시각은 지금보다 이후로 선택해 주세요.",
   GOOGLE_REAUTH_REQUIRED: "운영자 계정으로 다시 로그인해 주세요.",
@@ -22,7 +23,7 @@ const adminErrors = {
 };
 
 export async function api(path, { method = "GET", body, csrf, key, signal, optional = false } = {}) {
-  if (publicSite) return publicRead(path, method, optional);
+  if (publicSite && /^\/api\/(knowledge|posts)([/?]|$)/.test(path)) return publicRead(path, method);
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (csrf) headers["X-CSRF-Token"] = csrf;
@@ -38,8 +39,8 @@ export async function api(path, { method = "GET", body, csrf, key, signal, optio
     throw new Error(errors.network);
   }
   if (response.ok) return result;
-  if (optional && [401, 403].includes(response.status)) return null;
-  if (response.status === 401 && path !== "/api/auth/local") window.dispatchEvent(new Event("mli-session-expired"));
+  if (optional && ([401, 403].includes(response.status) || (publicSite && response.status === 503))) return null;
+  if (response.status === 401 && !["/api/auth/local", "/api/auth/login", "/api/auth/register"].includes(path)) window.dispatchEvent(new Event("mli-session-expired"));
   if (result.error === "LOGIN_RATE_LIMITED") {
     const seconds = Number(response.headers.get("Retry-After"));
     if (seconds > 0) throw new Error(fill(errors.lockedFor, { n: seconds }));
