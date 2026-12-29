@@ -41,3 +41,15 @@ test("about, programs and contact are pages with their own address in every lang
   }
   assert.equal(publicPath("pages/unknown", "ko"), null);
 });
+
+test("all public forms explain the 90-day period and staff disposal", () => {
+  const terms = {
+    ko: ["접수일", "담당자", "파기"], en: ["receipt", "responsible", "delete"],
+    "zh-CN": ["收到申请", "负责人", "销毁"], ja: ["受付日", "担当者", "破棄"],
+    es: ["recepción", "responsable", "eliminará"], fr: ["réception", "responsable", "supprimera"],
+  };
+  for (const { code } of LANGUAGES) {
+    const { intake } = MESSAGES[code];
+    for (const word of ["90", ...terms[code]]) assert.ok(intake.storage.includes(word), code);
+  }
+});

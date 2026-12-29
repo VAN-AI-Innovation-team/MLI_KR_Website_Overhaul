@@ -154,6 +154,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
     {account && <Modal title={member ? text.title : register ? text.register : text.login} close={closeAccount} busy={task.busy}>
       {!ready ? <p>{text.checking}</p> : <>
         {member && <form className="fields" key={member.user.id} onSubmit={updateProfile}>
+          {publicSite && <p className="quiet">{text.identifier}<br /><bdi>{member.user.id}</bdi></p>}
           <label>{text.nickname}<input name="nickname" required maxLength="40" defaultValue={member.user.nickname} /></label>
           <label>{text.language}<select name="preferredLanguage" defaultValue={member.user.preferredLanguage}><Languages /></select></label>
           <div className="actions"><button disabled={task.busy} className="solid">{text.save}</button>

@@ -4,6 +4,7 @@ import { onlyFields, receiveIntake, text } from "../../backend/src/intake.js";
 import { dashboard, intakeAssignees, listIntake, readIntake, updateIntake } from "../../backend/src/intake-admin.js";
 import { reserveAttempts } from "../../backend/src/rate.js";
 import { authentication, authenticate, cookieHeaders, withCookies } from "../server/auth.js";
+import { dueIntake, disposeIntake, intake } from "../server/retention.js";
 import { connect, operations } from "../server/db.js";
 
 const staff = {
@@ -12,13 +13,14 @@ const staff = {
     WHERE m.is_active = 1 AND m.role = 'consultant' AND u.status = 'active'`,
   args: [],
 };
-const intake = { privacyVersion: "intake-v1", retentionDays: 90 };
+
 const userInfo = user => ({ id: user.id, nickname: user.name, preferredLanguage: user.preferredLanguage });
 
-function routeAdmin(request, path, env, admin, now) {
+function routeAdmin(request, path, env, admin, now, client) {
   const method = request.method;
   if (method === "GET") {
     if (path === "/api/admin/session") return json(admin);
+    if (path === "/api/admin/retention") return dueIntake(env.OPS_DB, now);
     if (path === "/api/admin/dashboard") return dashboard(request, env, now);
     if (path === "/api/admin/intake-assignees") return intakeAssignees(request, env, staff);
   }
@@ -28,6 +30,9 @@ function routeAdmin(request, path, env, admin, now) {
   const id = match[2];
   if (!id && method === "GET") return listIntake(request, env, kind);
   if (id === "search" && method === "POST") return readJson(request).then(body => listIntake(request, env, kind, body));
+  if (id && id !== "search" && method === "DELETE") {
+    return disposeIntake(request, client, kind, id, staff, admin.user.id, now);
+  }
   const actor = { session: { user_id: admin.user.id } };
   if (id && method === "GET") return readIntake(request, env, kind, id, actor, now);
   if (id && method === "PATCH") return readJson(request, 48_000).then(body =>
@@ -35,7 +40,7 @@ function routeAdmin(request, path, env, admin, now) {
   throw new HttpError(405, "METHOD_NOT_ALLOWED");
 }
 
-async function route(request, client, secret, origin) {
+async function route(request, client, secret, origin, environment) {
   const { pathname: path } = new URL(request.url);
   const write = request.method !== "GET";
   const post = request.method === "POST";
@@ -49,13 +54,19 @@ async function route(request, client, secret, origin) {
     await db.prepare("SELECT id FROM users UNION ALL SELECT id FROM account UNION ALL SELECT id FROM session LIMIT 0").all();
     return json({ configured: true });
   }
-  if (path === "/api/intake/config" && !write) {
-    if (process.env.PAUSE_INTAKE === "true") throw new HttpError(503, "UNAVAILABLE");
-    await db.prepare("SELECT id FROM consultations UNION ALL SELECT id FROM inquiries LIMIT 0").all();
-    return json({ configured: true, privacyVersion: intake.privacyVersion });
+  const intakeConfig = path === "/api/intake/config" && !write;
+  const submitting = post && ["/api/contacts", "/api/consultations"].includes(path);
+  if (intakeConfig || submitting) {
+    if (process.env.PAUSE_INTAKE === "true" ||
+        (environment === "production" && !(await db.prepare(staff.sql).first()))) {
+      throw new HttpError(503, "UNAVAILABLE");
+    }
   }
-  if (post && ["/api/contacts", "/api/consultations"].includes(path)) {
-    if (process.env.PAUSE_INTAKE === "true") throw new HttpError(503, "UNAVAILABLE");
+  if (intakeConfig) {
+    await db.prepare("SELECT id FROM consultations UNION ALL SELECT id FROM inquiries LIMIT 0").all();
+    return json({ configured: true, privacyVersion: intake.privacyVersion, preview: environment === "preview" });
+  }
+  if (submitting) {
     const body = await readJson(request, 32_768);
     const kind = path.endsWith("contacts") ? "inquiries" : "consultations";
     onlyFields(body, ["name", "email", "preferredLanguage", "consent", ...(kind === "consultations"
@@ -98,7 +109,7 @@ async function route(request, client, secret, origin) {
     await reserveAttempts(db, ["inbox:" + user.id], 120, 60, now);
     return routeAdmin(request, path, { OPS_DB: db, PAUSE_COMMUNITY_WRITES: "true", PAUSE_INTAKE: process.env.PAUSE_INTAKE }, {
       user, csrfToken, role: membership.role, permissions: ["consultations:read", "consultations:write"],
-    }, now);
+    }, now, client);
   }
   throw new HttpError(404, "NOT_FOUND");
 }
@@ -127,7 +138,7 @@ export default {
       const environment = process.env.VERCEL ? process.env.VERCEL_ENV : "development";
       const deployment = (await client.execute("SELECT environment FROM mli_deployment WHERE id = 1")).rows[0];
       if (!environment || environment !== deployment?.environment) throw new HttpError(503, "UNAVAILABLE");
-      return await route(request, client, secret, origin);
+      return await route(request, client, secret, origin, environment);
     } catch (error) {
       if (error instanceof HttpError) return json({ error: error.code }, error.status, error.headers);
       // Never emit the request, a library exception, or database arguments to runtime logs.

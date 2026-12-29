@@ -141,6 +141,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
       if (invalid[name]) setInvalid(({ [name]: _, ...rest }) => rest);
     }}>
       <fieldset disabled={busy}>
+        {settings.data.preview && <p role="note">{text.preview}</p>}
         <div className="intake-person">
           <label>{text.name}<input name="name" maxLength={100} autoComplete="name" required {...described("name")} /><Problem {...problemProps("name")} /></label>
           <label>{text.email}<input name="email" type="email" maxLength={254} autoComplete="email" required {...described("email")} /><Problem {...problemProps("email")} /></label>

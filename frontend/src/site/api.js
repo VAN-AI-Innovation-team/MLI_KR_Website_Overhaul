@@ -4,6 +4,7 @@ import { currentText, fill } from "../i18n/index.js";
 
 // Messages that only operators can see. Visitor-facing errors are in src/i18n/messages.
 const adminErrors = {
+  DISPOSAL_CONFLICT: "보관 기한, 접수번호 또는 변경 이력을 확인하고 다시 불러와 주세요.",
   ADMIN_AUTH_FAILED: "허용된 운영자 계정과 코드를 확인해 주세요.",
   INVALID_SCHEDULE: "예약 발행 시각은 지금보다 이후로 선택해 주세요.",
   GOOGLE_REAUTH_REQUIRED: "운영자 계정으로 다시 로그인해 주세요.",

@@ -89,8 +89,30 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   const rewritten = await service.fetch(new Request(origin + "/api?__route=admin%2Fdashboard",
     { headers: { origin, cookie: operator.cookie } }));
   assert.equal(rewritten.status, 403);
+  // Simulate production on this test's isolated file only. No owner, no intake.
+  await db.execute("UPDATE mli_deployment SET environment='production'");
+  process.env.VERCEL = "1";
+  process.env.VERCEL_ENV = "production";
+  assert.equal((await call("intake/config")).status, 503);
+  for (const path of ["consultations", "contacts"]) {
+    const result = await post(path, body, { key: crypto.randomUUID() });
+    assert.equal(result.status, 503);
+    assert.equal(result.data.receiptNumber, undefined);
+  }
+  for (const table of ["consultations", "inquiries"]) {
+    await assert.rejects(db.execute("INSERT INTO " + table + " DEFAULT VALUES"), /INTAKE_UNAVAILABLE/);
+  }
   await db.execute({ sql: "INSERT INTO admin_memberships(user_id,role,is_active) VALUES (?, 'consultant', 1)",
     args: [operator.data.user.id] });
+  await assert.rejects(db.execute({ sql: "INSERT INTO admin_memberships(user_id,role,is_active) VALUES (?, 'consultant', 1)",
+    args: [member.data.user.id] }), /UNIQUE/);
+  assert.equal((await call("intake/config")).status, 200);
+  await db.execute("UPDATE users SET status='suspended' WHERE id IN (SELECT user_id FROM admin_memberships)");
+  assert.equal((await call("intake/config")).status, 503);
+  await db.execute("UPDATE users SET status='active'");
+  await db.execute("UPDATE mli_deployment SET environment='development'");
+  delete process.env.VERCEL;
+  delete process.env.VERCEL_ENV;
   const session = await call("admin/session", operator);
   const staff = { cookie: operator.cookie, csrf: session.data.csrfToken };
   const summary = await call("admin/dashboard", staff);
@@ -117,6 +139,47 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   const audit = JSON.stringify((await db.execute("SELECT * FROM audit_events")).rows);
   for (const value of [body.email, body.topic, "비공개 메모", first.password]) assert.equal(audit.includes(value), false);
   assert.equal((await db.execute("SELECT count(*) n FROM account WHERE password IS NOT NULL")).rows[0].n, 2);
+  const queue = "admin/retention";
+  assert.equal((await call(queue)).status, 401);
+  assert.equal((await call(queue, logged)).status, 403);
+  assert.deepEqual((await call(queue, staff)).data.items, []);
+  const cases = [[detail, "consultations", saved, 2], [contact, "inquiries", inquiry, 1]];
+  for (const [path, table, result, version] of cases) {
+    const { item } = (await call(path, staff)).data;
+    assert.equal(item.retentionUntil - item.createdAt, 90 * 86400);
+    assert.equal(item.privacyConsentVersion, "intake-v2");
+    const confirmation = { confirmed: true, receiptNumber: result.data.receiptNumber, version };
+    const dispose = (changes, actor = staff) =>
+      call(path, { ...actor, method: "DELETE", body: { ...confirmation, ...changes } });
+    assert.equal((await dispose()).status, 409);
+    await db.execute("UPDATE " + table + " SET retention_until=unixepoch()-1");
+    assert.equal((await dispose()).status, 409);
+    await db.execute("UPDATE " + table + " SET created_at=unixepoch()-7776001");
+    const due = (await call(queue, staff)).data;
+    assert.equal(due.items.length, 1);
+    assert.equal(due.items[0].kind, table);
+    assert.equal(due.items[0].id, item.id);
+    assert.equal((await dispose({}, { cookie: staff.cookie })).status, 403);
+    assert.equal((await dispose({}, { cookie: logged.cookie, csrf: (await call("me", logged)).data.csrfToken })).status, 403);
+    assert.equal((await dispose({ confirmed: false })).status, 400);
+    assert.equal((await dispose({ version: version + 1 })).status, 409);
+    assert.equal((await dispose({ receiptNumber: "incorrect" })).status, 409);
+    assert.equal((await call(path, staff)).status, 200);
+    // A failed disposal audit must roll back both the record and its history.
+    await db.executeMultiple(`CREATE TRIGGER fail_disposal BEFORE INSERT ON audit_events
+      WHEN NEW.action='intake.disposed' BEGIN SELECT RAISE(ABORT, 'synthetic failure'); END;`);
+    assert.equal((await dispose()).status, 503);
+    await db.execute("DROP TRIGGER fail_disposal");
+    assert.equal((await call(path, staff)).data.item.receiptNumber, item.receiptNumber);
+    assert.ok((await db.execute({ sql: "SELECT 1 FROM audit_events WHERE target_id=? AND action='intake.submitted'",
+      args: [item.id] })).rows.length);
+    assert.equal((await dispose()).data.disposed, true);
+    assert.equal((await dispose()).status, 409);
+    assert.equal((await call(path, staff)).status, 404);
+    assert.equal((await db.execute({ sql: "SELECT 1 FROM audit_events WHERE target_id=?", args: [item.id] })).rows.length, 0);
+  }
+  assert.equal((await db.execute("SELECT 1 FROM audit_events WHERE action='intake.disposed'")).rows.length, 2);
+  assert.deepEqual((await call(queue, staff)).data.items, []);
   for (let i = 0; i < 3; i++) await post("contacts", { name: body.name, email: body.email, message: "문의 " + i,
     inquiryType: "general", consent }, { key: crypto.randomUUID() });
   assert.equal((await post("consultations", body, { key: crypto.randomUUID() })).status, 429);

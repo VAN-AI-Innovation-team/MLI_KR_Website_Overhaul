@@ -11,7 +11,7 @@ export async function migrate(db, environment) {
   }
   const ops = "../../backend/migrations/ops/";
   const migrations = ["../server/identity.sql", ops + "0002_intake.sql",
-    ops + "0006_intake_protection.sql", ops + "0009_intake_management.sql"];
+    ops + "0006_intake_protection.sql", ops + "0009_intake_management.sql", "../server/intake-owner.sql"];
   await db.execute("CREATE TABLE IF NOT EXISTS mli_migrations (name TEXT PRIMARY KEY NOT NULL)");
   for (const name of migrations) {
     if ((await db.execute({ sql: "SELECT 1 FROM mli_migrations WHERE name = ?", args: [name] })).rows.length) continue;
@@ -29,6 +29,11 @@ export async function migrate(db, environment) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try {
+    const target = process.argv[2];
+    if (!["preview", "production"].includes(target) ||
+        !process.env.TURSO_DATABASE_URL?.startsWith("libsql://mli-korea-" + target + "-")) {
+      throw new Error("Unexpected database target");
+    }
     const db = connect(process.env);
     await migrate(db, process.argv[2]);
     db.close();
