@@ -62,7 +62,7 @@ export default function Intro({ language, autoPlay }) {
       if (!running && !reduced().matches) setRunning(true);
       else {
         setRunning(false);
-        document.getElementById("guide-question")?.focus({ preventScroll: true });
+        document.getElementById("guide-heading")?.focus({ preventScroll: true });
       }
     }}>{running ? skip : replay} <span aria-hidden="true">{running ? "↘" : "↺"}</span></button>
   </>;

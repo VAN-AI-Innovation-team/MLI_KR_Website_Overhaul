@@ -7,7 +7,7 @@ const calls = [];
 let generate = demoGuideResponse;
 const server = await startDemoServer({
   port: 0,
-  guide: { generate(payload) { calls.push(payload); return generate(payload); } },
+  guide: { smoke: true, generate(payload) { calls.push(payload); return generate(payload); } },
 });
 
 function client(origin = server.origin) {
@@ -190,7 +190,7 @@ try {
   await server.close();
 }
 
-const unavailable = await startDemoServer({ port: 0, guide: { generate: () => new Response(null, { status: 503 }) } });
+const unavailable = await startDemoServer({ port: 0, guide: { smoke: true, generate: () => new Response(null, { status: 503 }) } });
 try {
   const call = client(unavailable.origin);
   const fallback = await call('/api/guide/ask', { method: 'POST',
@@ -204,7 +204,7 @@ try {
   await unavailable.close();
 }
 
-const exhausted = await startDemoServer({ port: 0, guide: {
+const exhausted = await startDemoServer({ port: 0, guide: { smoke: true,
   budget: 1, generate() { throw new Error('A call must not start without budget'); },
 } });
 try {

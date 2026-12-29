@@ -31,6 +31,12 @@ export function guideRoute(path) {
 export async function handleGuide(request, env, route, clock) {
   const now = clock();
   const method = request.method;
+  // The archived guide smoke suite is the only caller with a local fixture.
+  // Production, previews and the integrated site must never generate answers.
+  if (['ask', 'config'].includes(route.type) && !(env.GUIDE_FIXTURE && env.GUIDE_SMOKE === '1'
+    && new URL(request.url).hostname === '127.0.0.1')) {
+    return json({ error: 'AI_UNAVAILABLE', inferenceEnabled: false }, 503);
+  }
   if (route.type === 'config') return guideConfig(request, env);
   if (route.type === 'browse') return browseCards(request, env, now);
   if (route.type === 'ask') return guideAnswer(request, env, await readJson(request, 12288), clock);

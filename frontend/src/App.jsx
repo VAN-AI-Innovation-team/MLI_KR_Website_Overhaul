@@ -20,14 +20,14 @@ function isInside(hash) {
   return Object.hasOwn(boardTypes, section) || ["mine", "admin", "faq", "materials", NOT_FOUND].includes(section) || (section === "pages" && Boolean(sitePage(hash.replace("pages", ""))));
 }
 
-// Canonical, reloadable addresses without a document navigation or losing the home conversation.
+// Canonical, reloadable addresses without a document navigation.
 function showAddress(hash, language) {
   if (hash === NOT_FOUND) return;
   const url = (isInside(hash) && publicPath(hash, language)) || "/" + (hash ? "#" + hash : "");
   if (location.pathname + location.hash !== url) history.replaceState(null, "", url);
 }
 
-function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, setPendingPrompt, askPerspective, autoPlay }) {
+function SiteContent({ hash, setHash, language, changeLanguage, autoPlay }) {
   const text = useText();
   const { member, admin, revision } = useSite();
   const inside = isInside(hash);
@@ -68,10 +68,10 @@ function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, s
 
   return <>
     <div id="home" hidden={inside}>
-      <Guide question={pendingPrompt} onQuestion={setPendingPrompt} language={language} autoPlay={autoPlay} />
+      <Guide language={language} autoPlay={autoPlay} />
       <div className="home-sections">
         <About />
-        <Theory onAsk={askPerspective} />
+        <Theory />
         <Profile />
         <Programs />
         <Newsroom language={language} revision={revision} />
@@ -86,7 +86,6 @@ function SiteContent({ hash, setHash, language, changeLanguage, pendingPrompt, s
 
 export default function App({ initial }) {
   const [hash, setHash] = useState(() => initial.hash === NOT_FOUND ? NOT_FOUND : location.hash.slice(1));
-  const [pendingPrompt, setPendingPrompt] = useState("");
   const [language, setLanguage] = useState(() => {
     if (initial.language) return initial.language;
     try {
@@ -102,17 +101,12 @@ export default function App({ initial }) {
   // Screen readers, fonts and API error messages all follow the document language.
   useLayoutEffect(() => { document.documentElement.lang = language; }, [language]);
 
-  const askPerspective = (prompt) => {
-    setPendingPrompt(prompt);
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("chat")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
-  };
 
   return (
     <TextLanguage value={language}><SiteProvider showLogin={initial.modal === "login"} language={language} changeLanguage={setLanguage}>
       <InfoDialogProvider initial={initial.modal}>
         <Layout language={language} onLanguageChange={setLanguage} page={hash}>
-          <SiteContent hash={hash} setHash={setHash} autoPlay={initial.autoPlay} changeLanguage={setLanguage} {...{ language, pendingPrompt, setPendingPrompt, askPerspective }} />
+          <SiteContent hash={hash} setHash={setHash} autoPlay={initial.autoPlay} changeLanguage={setLanguage} language={language} />
         </Layout>
       </InfoDialogProvider>
     </SiteProvider></TextLanguage>

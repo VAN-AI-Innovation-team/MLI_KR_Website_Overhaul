@@ -6,7 +6,7 @@ macOS와 Linux에서는 `npm.cmd` 대신 `npm`을 사용합니다.
 
 ## 주요 파일
 
-- `src/components/home/`에서 첫 화면과 대화형 가이드를 구성합니다.
+- `src/components/home/`에서 첫 화면과 AI 답변 준비 안내를 구성합니다.
 - `src/components/pages/`에 MLI 소개, 교육·상담, 문의 페이지가 있습니다.
 - `src/i18n/messages/`에 언어별 화면 문안이 있습니다. 한국어를 고치면 나머지 언어도 함께 고칩니다. [번역 검수 안내](../docs/translation-review.md)를 참고하세요.
 - `src/components/IntakeForm.jsx`에서 상담과 문의를 접수합니다.
