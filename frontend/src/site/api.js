@@ -22,7 +22,7 @@ const adminErrors = {
 };
 
 export async function api(path, { method = "GET", body, csrf, key, signal, optional = false } = {}) {
-  if (publicSite) return publicRead(path, method, optional);
+  if (publicSite && /^\/api\/(knowledge|posts)([/?]|$)/.test(path)) return publicRead(path, method);
   const headers = {};
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (csrf) headers["X-CSRF-Token"] = csrf;
@@ -38,8 +38,8 @@ export async function api(path, { method = "GET", body, csrf, key, signal, optio
     throw new Error(errors.network);
   }
   if (response.ok) return result;
-  if (optional && [401, 403].includes(response.status)) return null;
-  if (response.status === 401 && path !== "/api/auth/local") window.dispatchEvent(new Event("mli-session-expired"));
+  if (optional && ([401, 403].includes(response.status) || (publicSite && response.status === 503))) return null;
+  if (response.status === 401 && !["/api/auth/local", "/api/auth/login", "/api/auth/register"].includes(path)) window.dispatchEvent(new Event("mli-session-expired"));
   if (result.error === "LOGIN_RATE_LIMITED") {
     const seconds = Number(response.headers.get("Retry-After"));
     if (seconds > 0) throw new Error(fill(errors.lockedFor, { n: seconds }));

@@ -161,18 +161,27 @@ function allowedSubjects(env) {
   return (env.ADMIN_GOOGLE_SUBJECTS ?? '').split(',').map(value => value.trim()).filter(Boolean);
 }
 
-export async function intakeAssignees(request, env) {
-  query(request, []);
-  const allowed = allowedSubjects(env);
-  const result = await env.OPS_DB.prepare(`SELECT m.user_id AS id, u.nickname, m.role, i.subject
-    FROM admin_memberships m JOIN users u ON u.id = m.user_id
-    JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'google'
-    WHERE m.is_active = 1 AND u.status = 'active' AND m.role IN ('admin', 'consultant')
-    ORDER BY u.nickname, m.user_id`).all();
-  return json({ items: result.results.filter(row => allowed.includes(row.subject)).map(({ subject, ...row }) => row) });
+// Worker operators must also match the Google allowlist. Other deployments
+// supply their own staff query in server code, never from the request.
+function googleStaff(env) {
+  const subjects = allowedSubjects(env);
+  return {
+    sql: `SELECT m.user_id AS id, u.nickname, m.role
+      FROM admin_memberships m JOIN users u ON u.id = m.user_id
+      JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'google'
+      WHERE m.is_active = 1 AND u.status = 'active' AND m.role IN ('admin', 'consultant')
+      AND i.subject IN (${subjects.map(() => '?').join(', ') || 'NULL'})`,
+    args: subjects,
+  };
 }
 
-export async function updateIntake(request, env, body, kind, id, admin, now) {
+export async function intakeAssignees(request, env, staff = googleStaff(env)) {
+  query(request, []);
+  const result = await env.OPS_DB.prepare(`${staff.sql} ORDER BY u.nickname, m.user_id`).bind(...staff.args).all();
+  return json({ items: result.results });
+}
+
+export async function updateIntake(request, env, body, kind, id, admin, now, staff = googleStaff(env)) {
   identifier(id);
   query(request, []);
   onlyFields(body, ['version', 'status', 'assignedAdminId', 'internalNote', 'followUpAt', 'important', 'contacted',
@@ -190,15 +199,12 @@ export async function updateIntake(request, env, body, kind, id, admin, now) {
   }
   const changes = { status: nextStatus };
   const assigneeChanged = Object.hasOwn(body, 'assignedAdminId');
-  const allowed = allowedSubjects(env);
   if (assigneeChanged) {
     if (body.assignedAdminId !== null) {
       identifier(body.assignedAdminId);
-      const target = await env.OPS_DB.prepare(`SELECT i.subject FROM admin_memberships m
-        JOIN users u ON u.id = m.user_id JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'google'
-        WHERE m.user_id = ? AND m.is_active = 1 AND u.status = 'active' AND m.role IN ('admin', 'consultant')`)
-        .bind(body.assignedAdminId).first();
-      if (!target || !allowed.includes(target.subject)) throw new HttpError(400, 'INVALID_ASSIGNEE');
+      const target = await env.OPS_DB.prepare(`${staff.sql} AND m.user_id = ?`)
+        .bind(...staff.args, body.assignedAdminId).first();
+      if (!target) throw new HttpError(400, 'INVALID_ASSIGNEE');
     }
     changes.assigned_admin_id = body.assignedAdminId;
   }
@@ -238,14 +244,11 @@ export async function updateIntake(request, env, body, kind, id, admin, now) {
   // Recheck assignment eligibility in the conditional write, so deactivation
   // between the read and update cannot assign a request to an inactive account.
   const guard = assigneeChanged && body.assignedAdminId !== null
-    ? ` AND EXISTS (SELECT 1 FROM admin_memberships m JOIN users u ON u.id = m.user_id
-        JOIN auth_identities i ON i.user_id = u.id AND i.provider = 'google'
-        WHERE m.user_id = ? AND m.is_active = 1 AND u.status = 'active' AND m.role IN ('admin', 'consultant')
-        AND i.subject IN (${allowed.map(() => '?').join(', ')}))` : '';
+    ? ` AND EXISTS (${staff.sql} AND m.user_id = ?)` : '';
   const [result] = await env.OPS_DB.batch([
     env.OPS_DB.prepare(`UPDATE ${kind} SET ${Object.keys(changes).map(column => `${column} = ?`).join(', ')}, version = version + 1
       WHERE id = ? AND version = ?${guard} RETURNING ${selected(fields(kind))}`)
-      .bind(...Object.values(changes), id, body.version, ...(guard ? [body.assignedAdminId, ...allowed] : [])),
+      .bind(...Object.values(changes), id, body.version, ...(guard ? [...staff.args, body.assignedAdminId] : [])),
     // changes() refers to the immediately preceding conditional UPDATE in this
     // atomic batch. A losing writer must never create a phantom audit event.
     env.OPS_DB.prepare(`INSERT INTO audit_events

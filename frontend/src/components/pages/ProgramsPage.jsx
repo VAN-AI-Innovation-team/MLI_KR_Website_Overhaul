@@ -1,5 +1,4 @@
 import { useText } from "../../i18n/index.js";
-import { publicSite } from "../../site/publicSite.js";
 import ExternalLink from "../ExternalLink.jsx";
 import { useInfoDialog } from "../InfoDialog.jsx";
 import { PROGRAM_FORMS } from "../home/Programs.jsx";
@@ -9,7 +8,6 @@ export default function ProgramsPage() {
   const dialog = useInfoDialog();
   const { programs, pages: { programs: page }, common } = useText();
   return <>
-    {publicSite && <p className="page-callout" role="note">{page.closed}</p>}
     <ul className="page-cards page-cards--programs">
       {programs.items.map(([title, text, label], i) => <li key={PROGRAM_FORMS[i]}>
         <span className="pending-tag">{programs.tag}</span>
@@ -19,8 +17,8 @@ export default function ProgramsPage() {
           <dt>{page.who}</dt><dd>{page.details[i][0]}</dd>
           <dt>{page.request}</dt><dd>{page.details[i][1]}</dd>
         </dl>
-        <button type="button" className="button button--primary" aria-label={publicSite ? title + " · " + page.buttonClosed : undefined}
-          onClick={() => dialog.open(PROGRAM_FORMS[i])}>{publicSite ? page.buttonClosed : label}</button>
+        <button type="button" className="button button--primary"
+          onClick={() => dialog.open(PROGRAM_FORMS[i])}>{label}</button>
       </li>)}
     </ul>
     <section className="page-section">
