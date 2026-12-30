@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { api, write, useTask, useData } from "./api.js";
-import { publicSite } from "./publicSite.js";
+import { publicSite, verificationText } from "./publicSite.js";
 import { go } from "./routes.js";
 import { useText } from "../i18n/index.js";
 import { ErrorLine, Languages, Modal } from "./ui.jsx";
@@ -154,7 +154,7 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
     {account && <Modal title={member ? text.title : register ? text.register : text.login} close={closeAccount} busy={task.busy}>
       {!ready ? <p>{text.checking}</p> : <>
         {member && <form className="fields" key={member.user.id} onSubmit={updateProfile}>
-          {publicSite && <p className="quiet">{text.identifier}<br /><bdi>{member.user.id}</bdi></p>}
+          {publicSite && <AccountVerification user={member.user} />}
           <label>{text.nickname}<input name="nickname" required maxLength="40" defaultValue={member.user.nickname} /></label>
           <label>{text.language}<select name="preferredLanguage" defaultValue={member.user.preferredLanguage}><Languages /></select></label>
           <div className="actions"><button disabled={task.busy} className="solid">{text.save}</button>
@@ -166,6 +166,33 @@ export function SiteProvider({ children, showLogin, language, changeLanguage }) 
       <ErrorLine error={task.error} />
     </Modal>}
   </Site.Provider>;
+}
+
+function AccountVerification({ user }) {
+  const { account: text } = useText();
+  const [status, setStatus] = useState("");
+  const identifiers = verificationText(user, text);
+  if (!identifiers) return <ErrorLine error={text.sessionError} />;
+
+  async function copy() {
+    setStatus("copying");
+    try {
+      await navigator.clipboard.writeText(identifiers);
+      setStatus("copied");
+    } catch {
+      setStatus("copyFailed");
+    }
+  }
+
+  return <div className="verification">
+    <dl>
+      <dt className="quiet">{text.loginName}</dt><dd><bdi>{user.username}</bdi></dd>
+      <dt className="quiet">{text.identifier}</dt><dd><bdi>{user.id}</bdi></dd>
+    </dl>
+    <p className="quiet">{text.shareSafely}</p>
+    <button type="button" onClick={copy} disabled={status === "copying"}>{text.copyIdentifiers}</button>
+    <p role="status" className={status === "copyFailed" ? "problem" : "quiet"}>{text[status]}</p>
+  </div>;
 }
 
 function LoginForm({ focusUsername = false }) {

@@ -15,7 +15,7 @@ export default {
   nav: {
     label: "Menú principal", menu: "Menú", about: "Acerca de MLI", theory: "Teoría", programs: "Programas",
     community: "Comunidad", newsroom: "Noticias", contact: "Contacto", consultation: "Solicitar consulta",
-    ask: "Preguntar a la IA", find: "Buscar recursos", languages: "Idioma", login: "Iniciar sesión", account: "Cuenta",
+    ask: "Preguntar a la IA", find: "Buscar recursos", languages: "Idioma", login: "Iniciar sesión", account: "Mi cuenta",
     activity: "Mi actividad", manage: "Administración",
   },
   notice: {
@@ -143,6 +143,12 @@ export default {
     sessionError: "No pudimos confirmar tu sesión. Inténtalo de nuevo.", publishPending: "Guardado. La página pública aún no se ha actualizado.",
     register: "Crear cuenta",
     identifier: "UUID de verificación de la cuenta",
+    loginName: "Usuario de acceso (en minúsculas)",
+    copyIdentifiers: "Copiar usuario y UUID",
+    shareSafely: "Para verificar la cuenta, comparte solo estos dos datos en privado con alguien cuya identidad hayas confirmado. Nunca envíes contraseñas, cookies, códigos de verificación ni capturas de pantalla.",
+    copying: "Copiando…",
+    copied: "Se han copiado el usuario y el UUID.",
+    copyFailed: "No se ha podido copiar. Mantén pulsado o selecciona cada dato y elige «Copiar».",
     rules: "Usa de 4 a 32 letras (A–Z), cifras o guiones bajos para el usuario y de 12 a 128 caracteres para la contraseña.",
     consent: "Acepto que se guarden mi usuario, el hash de la contraseña, el apodo y el idioma hasta que cierre la cuenta para iniciar sesión y gestionar mi perfil. Es obligatorio para registrarse.",
     gate: "Acceso de miembros", gateText: "Inicia sesión para ver tus publicaciones y comentarios.",
@@ -179,6 +185,7 @@ export default {
   },
   library: { open: "Abrir el original" },
   errors: {
+    INTAKE_PAUSED: "La recepción de solicitudes y consultas está suspendida incluso si has iniciado sesión. Vuelve a intentarlo cuando se reanude.",
     REGISTRATION_FAILED: "No se pudo crear la cuenta. Prueba con otro usuario o inicia sesión.", UNAVAILABLE: "El servicio no está disponible. Inténtalo más tarde.",
     INVALID_LOGIN: "Revisa el usuario y la contraseña.", LOGIN_RATE_LIMITED: "Demasiados intentos de inicio de sesión. Inténtalo en unos minutos.",
     LOGIN_CHALLENGE_INVALID: "La solicitud de inicio de sesión ha caducado. Inténtalo de nuevo.", COMMUNITY_PAUSED: "Las publicaciones y los comentarios están en pausa. Puedes seguir leyendo lo publicado.",

@@ -4,6 +4,13 @@ import { PERSPECTIVES } from "../data/perspectives.js";
 // Only the resource library and read-only boards are static.
 export const publicSite = import.meta.env?.MODE === "public-site";
 
+// Keep the clipboard payload independent of profile fields and session data.
+export function verificationText({ username, id }, labels) {
+  if (typeof username !== "string" || !/^[a-z0-9_]{4,32}$/.test(username)
+    || typeof id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return null;
+  return `${labels.loginName}: ${username}\n${labels.identifier}: ${id}`;
+}
+
 const theory = {
   id: "lgt-sult", title: "LGT와 SULT", locale: "ko",
   quote: "LGT는 Nance가 제안한 리더십의 일반 이론입니다. SULT는 그와 관련된 지속 가능·불가능 리더십 모델입니다.",

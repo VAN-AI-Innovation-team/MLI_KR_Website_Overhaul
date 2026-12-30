@@ -15,7 +15,7 @@ export default {
   nav: {
     label: "Main menu", menu: "Menu", about: "About MLI", theory: "Theory", programs: "Programs",
     community: "Community", newsroom: "Newsroom", contact: "Contact", consultation: "Request a consultation",
-    ask: "Ask the AI", find: "Find resources", languages: "Language", login: "Sign in", account: "Account",
+    ask: "Ask the AI", find: "Find resources", languages: "Language", login: "Sign in", account: "My account",
     activity: "My activity", manage: "Administration",
   },
   notice: {
@@ -143,6 +143,12 @@ export default {
     sessionError: "We could not confirm your sign-in. Please try again.", publishPending: "Saved. The public page has not been updated yet.",
     register: "Create account",
     identifier: "Account UUID for verification",
+    loginName: "Login username (lowercase)",
+    copyIdentifiers: "Copy username and UUID",
+    shareSafely: "For account checks, share only these two values privately with a verified recipient. Never send passwords, cookies, verification codes or screenshots.",
+    copying: "Copying…",
+    copied: "Username and UUID copied.",
+    copyFailed: "Couldn’t copy. Press and hold or select each value above, then choose Copy.",
     rules: "Use 4–32 letters (A–Z), numbers or underscores for your username and 12–128 characters for your password.",
     consent: "I agree to storage of my username, password hash, nickname and language until account closure for sign-in and profile management. This is required to register.",
     gate: "Member sign-in", gateText: "Sign in to see your posts and comments.",
@@ -179,6 +185,7 @@ export default {
   },
   library: { open: "Open the original" },
   errors: {
+    INTAKE_PAUSED: "Consultation requests and inquiries are paused for everyone, including signed-in users. Please try again when intake resumes.",
     REGISTRATION_FAILED: "Could not create the account. Try a different username or sign in.", UNAVAILABLE: "Service unavailable. Please try again later.",
     INVALID_LOGIN: "Check your username and password.", LOGIN_RATE_LIMITED: "Too many sign-in attempts. Please try again shortly.",
     LOGIN_CHALLENGE_INVALID: "The sign-in request expired. Please try again.", COMMUNITY_PAUSED: "Posting and commenting are paused. You can still read existing posts.",

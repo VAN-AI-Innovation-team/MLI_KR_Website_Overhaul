@@ -15,7 +15,7 @@ export default {
   nav: {
     label: "Menu principal", menu: "Menu", about: "À propos de MLI", theory: "Théorie", programs: "Programmes",
     community: "Communauté", newsroom: "Actualités", contact: "Contact", consultation: "Demander une consultation",
-    ask: "Interroger l’IA", find: "Trouver une ressource", languages: "Langue", login: "Connexion", account: "Compte",
+    ask: "Interroger l’IA", find: "Trouver une ressource", languages: "Langue", login: "Connexion", account: "Mon compte",
     activity: "Mon activité", manage: "Administration",
   },
   notice: {
@@ -143,6 +143,12 @@ export default {
     sessionError: "Nous n’avons pas pu confirmer votre connexion. Réessayez.", publishPending: "Enregistré. La page publique n’est pas encore à jour.",
     register: "Créer un compte",
     identifier: "UUID de vérification du compte",
+    loginName: "Identifiant de connexion (en minuscules)",
+    copyIdentifiers: "Copier l’identifiant et l’UUID",
+    shareSafely: "Pour vérifier votre compte, communiquez uniquement ces deux valeurs en privé à un destinataire dont vous avez vérifié l’identité. N’envoyez jamais de mot de passe, de cookies, de code de vérification ni de capture d’écran.",
+    copying: "Copie en cours…",
+    copied: "Identifiant et UUID copiés.",
+    copyFailed: "Échec de la copie. Appuyez longuement sur chaque valeur ou sélectionnez-la, puis choisissez « Copier ».",
     rules: "Identifiant de 4 à 32 lettres (A–Z), chiffres ou traits de soulignement et mot de passe de 12 à 128 caractères.",
     consent: "J’accepte la conservation de mon identifiant, de l’empreinte du mot de passe, de mon pseudonyme et de ma langue jusqu’à la clôture du compte pour la connexion et la gestion du profil. Cet accord est requis pour s’inscrire.",
     gate: "Connexion des membres", gateText: "Connectez-vous pour voir vos publications et commentaires.",
@@ -179,6 +185,7 @@ export default {
   },
   library: { open: "Ouvrir l’original" },
   errors: {
+    INTAKE_PAUSED: "Les demandes de consultation et de renseignements sont suspendues, même si vous êtes connecté. Réessayez à la reprise du service.",
     REGISTRATION_FAILED: "Création du compte impossible. Essayez un autre identifiant ou connectez-vous.", UNAVAILABLE: "Service indisponible. Réessayez plus tard.",
     INVALID_LOGIN: "Vérifiez l’identifiant et le mot de passe.", LOGIN_RATE_LIMITED: "Trop de tentatives de connexion. Réessayez dans un instant.",
     LOGIN_CHALLENGE_INVALID: "La demande de connexion a expiré. Réessayez.", COMMUNITY_PAUSED: "La publication et les commentaires sont suspendus. Vous pouvez toujours lire les contenus existants.",

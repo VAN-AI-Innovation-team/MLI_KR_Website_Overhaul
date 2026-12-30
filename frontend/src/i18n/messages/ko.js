@@ -14,7 +14,7 @@ export default {
   nav: {
     label: "주 메뉴", menu: "메뉴", about: "MLI 소개", theory: "이론·연구", programs: "교육·상담",
     community: "자유게시판", newsroom: "뉴스룸", contact: "문의", consultation: "상담 신청",
-    ask: "AI 질문", find: "자료 찾기", languages: "언어 선택", login: "로그인", account: "계정",
+    ask: "AI 질문", find: "자료 찾기", languages: "언어 선택", login: "로그인", account: "내 계정",
     activity: "내 활동", manage: "운영 관리",
   },
   notice: {
@@ -142,6 +142,12 @@ export default {
     sessionError: "로그인 상태를 확인할 수 없어요. 다시 시도해 주세요.", publishPending: "저장했습니다. 공개 반영은 대기 중입니다.",
     register: "회원가입",
     identifier: "계정 확인용 UUID",
+    loginName: "가입 아이디 (소문자)",
+    copyIdentifiers: "아이디와 UUID 복사",
+    shareSafely: "본인 확인이 필요할 때만 신원이 확인된 상대에게 비공개로 이 두 값만 전달하세요. 비밀번호, 쿠키, 인증 코드나 화면 캡처는 보내지 마세요.",
+    copying: "복사 중…",
+    copied: "아이디와 UUID를 복사했습니다.",
+    copyFailed: "복사하지 못했습니다. 위 두 값을 각각 길게 누르거나 선택한 뒤 복사해 주세요.",
     rules: "아이디는 영문, 숫자, 밑줄 4~32자, 비밀번호는 12~128자로 입력하세요.",
     consent: "로그인과 프로필 관리를 위해 아이디, 비밀번호 해시, 닉네임, 언어 설정을 탈퇴 시까지 저장하는 데 동의합니다. 거부하면 가입할 수 없습니다.",
     gate: "회원 로그인", gateText: "로그인하면 내 글과 댓글을 확인할 수 있어요.",
@@ -178,6 +184,7 @@ export default {
   },
   library: { open: "외부 원문 열기" },
   errors: {
+    INTAKE_PAUSED: "현재 상담과 문의 접수를 일시 중단했습니다. 로그인 여부와 관계없이 접수가 재개된 후 다시 시도해 주세요.",
     REGISTRATION_FAILED: "가입하지 못했습니다. 다른 아이디로 시도하거나 로그인해 주세요.", UNAVAILABLE: "지금은 서비스를 이용할 수 없습니다. 잠시 후 다시 시도해 주세요.",
     INVALID_LOGIN: "아이디 또는 비밀번호를 확인해 주세요.", LOGIN_RATE_LIMITED: "로그인 요청이 많습니다. 잠시 후 다시 시도해 주세요.",
     LOGIN_CHALLENGE_INVALID: "로그인 요청이 만료됐어요. 다시 시도해 주세요.", COMMUNITY_PAUSED: "회원 글·댓글 작성을 일시 중단했습니다. 기존 게시물은 계속 읽을 수 있어요.",

@@ -59,7 +59,7 @@ async function route(request, client, secret, origin, environment) {
   if (intakeConfig || submitting) {
     if (process.env.PAUSE_INTAKE === "true" ||
         (environment === "production" && !(await db.prepare(staff.sql).first()))) {
-      throw new HttpError(503, "UNAVAILABLE");
+      throw new HttpError(503, "INTAKE_PAUSED");
     }
   }
   if (intakeConfig) {
@@ -92,7 +92,11 @@ async function route(request, client, secret, origin, environment) {
     if (!result.ok || await auth.getSession({ headers })) throw new HttpError(503, "UNAVAILABLE");
     return withCookies({ success: true }, result);
   }
-  if (path === "/api/me" && !write) return json({ user, csrfToken });
+  if (path === "/api/me") {
+    // Only the account holder needs the canonical login name. Never return the internal email.
+    user.username = /^([a-z0-9_]{4,32})@accounts\.invalid$/.exec(session.user.email)?.[1] ?? null;
+    if (!write) return json({ user, csrfToken });
+  }
   if (path === "/api/me" && request.method === "PATCH") {
     await reserveAttempts(db, ["profile:" + user.id], 20, 600, now);
     const body = await readJson(request, 2048);

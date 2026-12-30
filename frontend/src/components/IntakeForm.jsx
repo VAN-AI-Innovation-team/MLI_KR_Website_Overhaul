@@ -18,7 +18,7 @@ function Problem({ id, message }) {
 
 export default function IntakeForm({ kind, type, busy, onBusy, close }) {
   const { language, refresh } = useSite();
-  const { intake: text, common } = useText();
+  const { intake: text, common, errors } = useText();
   // The reply language starts from the page language but never changes the page itself.
   const [replyLanguage, setReplyLanguage] = useState(language);
   const [invalid, setInvalid] = useState({});
@@ -33,7 +33,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
 
   const settings = useData("/api/intake/config");
   if (settings.error || (settings.data && !settings.data.configured)) return <div className="actions">
-    <p role="alert">{text.errors.unavailable}</p>
+    <p role="alert">{settings.errorCode === "INTAKE_PAUSED" ? errors.INTAKE_PAUSED : text.errors.unavailable}</p>
     <button type="button" className="button button--outline" onClick={settings.reload}>{common.retry}</button>
   </div>;
   if (!settings.data) return <p role="status">{common.loading}</p>;
@@ -110,7 +110,7 @@ export default function IntakeForm({ kind, type, busy, onBusy, close }) {
         setError(text.errors.phone);
       } else if (response.status === 429) {
         setError(text.errors.busy);
-      } else if (response.status === 503) {
+      } else if (response.status === 503 && result.error === "INTAKE_PAUSED") {
         setError(text.errors.paused);
       } else if (response.status === 400) {
         setError(text.errors.fields);
