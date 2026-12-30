@@ -48,7 +48,7 @@ export async function api(path, { method = "GET", body, csrf, key, signal, optio
   const fallback = response.status === 401 ? errors.unauthorized
     : response.status === 403 ? errors.forbidden
     : response.status === 429 ? errors.TOO_MANY_ATTEMPTS : errors.failed;
-  throw new Error(errors[result.error] ?? adminErrors[result.error] ?? fallback);
+  throw new Error(errors[result.error] ?? adminErrors[result.error] ?? fallback, { cause: result.error });
 }
 
 export const write = (session, path, body, method = "POST", key) =>
@@ -63,7 +63,8 @@ export function useData(path, revision = 0, search = "", csrf = null) {
     if (!path) return;
     const controller = new AbortController();
     const update = next => { if (!controller.signal.aborted) setState({ path, search, ...next }); };
-    api(path, { signal: controller.signal, ...(search && { method: "POST", body: { q: search }, csrf }) }).then(data => update({ data }), error => update({ error: error.message }));
+    api(path, { signal: controller.signal, ...(search && { method: "POST", body: { q: search }, csrf }) })
+      .then(data => update({ data }), error => update({ error: error.message, errorCode: error.cause }));
     return () => controller.abort();
   }, [path, tick, revision, search, csrf]);
   return { ...(path && state.path === path && state.search === search ? state : {}), reload };

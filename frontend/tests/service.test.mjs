@@ -30,19 +30,30 @@ const post = (path, body, opts) => call(path, { method: "POST", body, ...opts })
 const credentials = username => ({ username, password: crypto.randomUUID() });
 const register = credentials => post("auth/register", { ...credentials, privacy: true, language: "fr" });
 
+test("the guide is unavailable without any outbound requests", async t => {
+  const outbound = t.mock.method(globalThis, "fetch", () => { throw new Error("offline"); });
+  const response = await post("guide/ask", {});
+  assert.equal(response.status, 503);
+  assert.equal(response.data.error, "AI_UNAVAILABLE");
+  assert.equal(outbound.mock.callCount(), 0);
+});
+
 test("credentials, revocation, durable receipts and staff-only processing", async () => {
   assert.throws(() => connect({ VERCEL: "1", TURSO_DATABASE_URL: file }));
   const db = connect(process.env);
   await migrate(db, "development");
   await migrate(db, "development");
   await assert.rejects(migrate(db, "preview"), /Wrong database environment/);
-  assert.equal((await post("guide/ask", {})).status, 503);
   assert.equal((await call("auth/config")).data.configured, true);
   process.env.PAUSE_INTAKE = "true";
   assert.equal((await call("intake/config")).status, 503);
   assert.equal((await post("contacts", {})).status, 503);
   delete process.env.PAUSE_INTAKE;
-  const first = credentials("synthetic1");
+  // Simulate production on this test's isolated file only. No owner, no intake.
+  await db.execute("UPDATE mli_deployment SET environment='production'");
+  process.env.VERCEL = "1";
+  process.env.VERCEL_ENV = "production";
+  const first = credentials("Synthetic_1");
   const second = credentials("synthetic2");
   assert.equal((await register({ ...first, role: "consultant" })).status, 400);
   assert.equal((await post("auth/register", first)).status, 400);
@@ -54,50 +65,41 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   assert.ok(member.cookies.every(cookie => /HttpOnly/i.test(cookie) && /Secure/i.test(cookie) && /SameSite=Lax/i.test(cookie)));
   assert.equal((await post("auth/login", first, { from: "https://elsewhere.invalid" })).status, 403);
   const account = await call("me", member);
-  assert.equal(account.data.user.nickname, first.username);
+  assert.deepEqual(account.data.user, { id: member.data.user.id, nickname: first.username,
+    username: "synthetic_1", preferredLanguage: "fr" });
+  assert.match(account.data.user.id, /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   const csrf = account.data.csrfToken;
   assert.equal((await post("auth/logout", {}, member)).status, 403);
   assert.equal((await post("auth/logout", {}, { cookie: member.cookie, csrf })).status, 200);
   assert.equal((await call("me", member)).status, 401);
-  const logged = await post("auth/login", first);
+  const logged = await post("auth/login", { ...first, username: account.data.user.username });
   assert.equal(logged.status, 200);
   assert.equal((await call("me", logged)).data.user.id, member.data.user.id);
   const profile = { nickname: "테스트", preferredLanguage: "ja" };
-  assert.equal((await call("me", { cookie: logged.cookie, method: "PATCH", body: profile,
-    csrf: (await call("me", logged)).data.csrfToken })).status, 200);
+  const updated = await call("me", { cookie: logged.cookie, method: "PATCH", body: profile,
+    csrf: (await call("me", logged)).data.csrfToken });
+  assert.equal(updated.status, 200);
+  assert.deepEqual(updated.data.user, { ...account.data.user, ...profile });
   assert.equal((await call("me", operator)).data.user.nickname, second.username);
-  const consent = { privacy: true, privacyVersion: (await call("intake/config")).data.privacyVersion };
-  const body = { name: "예시", email: "sample@example.invalid", consultationType: "individual",
-    preferredLanguage: "es", topic: "일정 문의", consent };
-  const key = crypto.randomUUID();
-  assert.equal((await post("consultations", body)).status, 400);
-  assert.equal((await post("consultations", { ...body, consent: { ...consent, privacy: false } }, { key })).status, 428);
-  assert.equal((await post("consultations", { ...body, preferredTime1: 1 }, { key })).status, 400);
-  const saved = await post("consultations", body, { key });
-  assert.equal(saved.status, 201);
-  assert.match(saved.data.receiptNumber, /^C-/);
-  assert.equal((await post("consultations", { ...body, name: "other" }, { key })).status, 409);
-  const inquiry = await post("contacts", { name: body.name, email: body.email, message: "테스트 문의",
-    preferredLanguage: "zh-CN", inquiryType: "general", consent }, { key: crypto.randomUUID() });
-  assert.match(inquiry.data.receiptNumber, /^I-/);
-
-  // A fresh module has no shared connection or in-memory identity.
-  ({ default: service } = await import("../api/index.js?cold"));
-  assert.equal((await post("consultations", body, { key })).data.receiptNumber, saved.data.receiptNumber);
-  assert.equal((await call("me", logged)).data.user.nickname, profile.nickname);
   assert.equal((await call("admin/dashboard", operator)).status, 403);
   const rewritten = await service.fetch(new Request(origin + "/api?__route=admin%2Fdashboard",
     { headers: { origin, cookie: operator.cookie } }));
   assert.equal(rewritten.status, 403);
-  // Simulate production on this test's isolated file only. No owner, no intake.
-  await db.execute("UPDATE mli_deployment SET environment='production'");
-  process.env.VERCEL = "1";
-  process.env.VERCEL_ENV = "production";
-  assert.equal((await call("intake/config")).status, 503);
-  for (const path of ["consultations", "contacts"]) {
-    const result = await post(path, body, { key: crypto.randomUUID() });
-    assert.equal(result.status, 503);
-    assert.equal(result.data.receiptNumber, undefined);
+  const consent = { privacy: true, privacyVersion: "intake-v2" };
+  const body = { name: "예시", email: "sample@example.invalid", consultationType: "individual",
+    preferredLanguage: "es", topic: "일정 문의", consent };
+  const contactBody = { name: body.name, email: body.email, message: "테스트 문의",
+    preferredLanguage: "zh-CN", inquiryType: "general", consent };
+  const closed = await call("intake/config");
+  assert.equal(closed.status, 503);
+  assert.equal(closed.data.error, "INTAKE_PAUSED");
+  for (const [path, payload] of [["consultations", body], ["contacts", contactBody]]) {
+    for (const cookie of ["", logged.cookie]) {
+      const result = await post(path, payload, { key: crypto.randomUUID(), cookie });
+      assert.equal(result.status, 503);
+      assert.equal(result.data.error, "INTAKE_PAUSED");
+      assert.equal(result.data.receiptNumber, undefined);
+    }
   }
   for (const table of ["consultations", "inquiries"]) {
     await assert.rejects(db.execute("INSERT INTO " + table + " DEFAULT VALUES"), /INTAKE_UNAVAILABLE/);
@@ -110,10 +112,29 @@ test("credentials, revocation, durable receipts and staff-only processing", asyn
   await db.execute("UPDATE users SET status='suspended' WHERE id IN (SELECT user_id FROM admin_memberships)");
   assert.equal((await call("intake/config")).status, 503);
   await db.execute("UPDATE users SET status='active'");
+  assert.equal((await call("intake/config")).data.privacyVersion, consent.privacyVersion);
+  const key = crypto.randomUUID();
+  assert.equal((await post("consultations", body)).status, 400);
+  assert.equal((await post("consultations", { ...body, consent: { ...consent, privacy: false } }, { key })).status, 428);
+  assert.equal((await post("consultations", { ...body, preferredTime1: 1 }, { key })).status, 400);
+  const saved = await post("consultations", body, { key });
+  assert.equal(saved.status, 201);
+  assert.match(saved.data.receiptNumber, /^C-/);
+  assert.equal((await post("consultations", { ...body, name: "other" }, { key })).status, 409);
+  const inquiry = await post("contacts", contactBody, { key: crypto.randomUUID() });
+  assert.equal(inquiry.status, 201);
+  assert.match(inquiry.data.receiptNumber, /^I-/);
+
   await db.execute("UPDATE mli_deployment SET environment='development'");
   delete process.env.VERCEL;
   delete process.env.VERCEL_ENV;
+
+  // A fresh module has no shared connection or in-memory identity.
+  ({ default: service } = await import("../api/index.js?cold"));
+  assert.equal((await post("consultations", body, { key })).data.receiptNumber, saved.data.receiptNumber);
+  assert.deepEqual((await call("me", logged)).data.user, updated.data.user);
   const session = await call("admin/session", operator);
+  assert.equal(session.data.user.username, undefined);
   const staff = { cookie: operator.cookie, csrf: session.data.csrfToken };
   const summary = await call("admin/dashboard", staff);
   assert.equal(summary.data.counts.newContacts, 1);

@@ -15,7 +15,7 @@ export default {
   nav: {
     label: "主菜单", menu: "菜单", about: "关于 MLI", theory: "理论与研究", programs: "教育与咨询",
     community: "社区", newsroom: "新闻中心", contact: "联系我们", consultation: "申请咨询",
-    ask: "向 AI 提问", find: "查找资料", languages: "语言", login: "登录", account: "账号",
+    ask: "向 AI 提问", find: "查找资料", languages: "语言", login: "登录", account: "我的账号",
     activity: "我的活动", manage: "运营管理",
   },
   notice: {
@@ -143,6 +143,12 @@ export default {
     sessionError: "无法确认登录状态，请重试。", publishPending: "已保存，公开页面尚未更新。",
     register: "注册账号",
     identifier: "账号核对用 UUID",
+    loginName: "注册用户名（小写）",
+    copyIdentifiers: "复制用户名和 UUID",
+    shareSafely: "仅在核对账号时，通过私密渠道将这两项信息提供给已确认身份的对方。请勿发送密码、Cookie、验证码或截图。",
+    copying: "正在复制…",
+    copied: "已复制用户名和 UUID。",
+    copyFailed: "复制失败。请分别长按或选中上方的两项内容，然后选择“复制”。",
     rules: "用户名为 4–32 个英文字母、数字或下划线，密码为 12–128 个字符。",
     consent: "我同意为登录和管理个人资料而保存用户名、密码哈希、昵称及语言设置，直到注销账号。不同意则无法注册。",
     gate: "会员登录", gateText: "登录后可查看您的文章和评论。",
@@ -179,6 +185,7 @@ export default {
   },
   library: { open: "打开外部原文" },
   errors: {
+    INTAKE_PAUSED: "目前暂停受理咨询申请和留言，登录后也无法提交。请在恢复受理后重试。",
     REGISTRATION_FAILED: "无法注册。请换一个用户名或登录。", UNAVAILABLE: "服务暂不可用，请稍后重试。",
     INVALID_LOGIN: "请检查用户名或密码。", LOGIN_RATE_LIMITED: "登录请求过多，请稍后重试。",
     LOGIN_CHALLENGE_INVALID: "登录请求已过期，请重试。", COMMUNITY_PAUSED: "发帖和评论已暂停，仍可阅读现有文章。",
